@@ -65,6 +65,11 @@ summary{font:600 22px Spectral,serif;cursor:pointer;min-height:44px;display:flex
 .who b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small,.nums small{display:block;color:var(--mut);font-size:13px;font-weight:500}
 .who i{display:block;height:8px;margin-top:6px;background:var(--soft);border-radius:3px;overflow:hidden}.who i b{height:100%;background:var(--acc)}
 .nums{text-align:end}.nums strong{font-size:16px;white-space:nowrap}
+.hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:12px 28px;align-items:center;margin-bottom:18px}.hero h2{margin-bottom:8px}.hero .hint{font-size:16px;color:var(--mut)}
+.gauge{width:100%;max-width:300px;display:block}.gb,.gv{fill:none;stroke-width:22;stroke-linecap:butt}.gb{stroke:var(--soft)}.gv.ok{stroke:var(--acc)}.gv.lo{stroke:#d9480f}
+.gm{stroke:var(--ink);stroke-width:2.5}.gl{font:600 11px Inter,sans-serif;fill:var(--ink)}.gp{font:700 36px Inter,sans-serif;fill:var(--ink)}.gs{font:500 11px Inter,sans-serif;fill:var(--mut)}
+b.up{color:var(--ok)}b.down{color:#b3400c}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.gauge{margin:0 auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.meter{justify-content:start}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -556,11 +561,18 @@ function showResult(d, cfg) {
   const meta = T(g => g.meta), pag = T(g => g.pag), fat = T(g => g.fatPag);
   const [y, mo] = cfg.month.split('-');
   const ating = meta ? pag / meta : 0;
+  let ref = null; for (const r of props) { const x = RG.toDate(r['Data de criação']); if (x && (!ref || x > ref)) ref = x; }
+  const dim = new Date(Date.UTC(+y, +mo, 0)).getUTCDate();
+  const inMonth = ref && ref.getUTCFullYear() === +y && ref.getUTCMonth() === mo - 1;
+  const ritmo = inMonth ? ref.getUTCDate() / dim : (ref && ref > new Date(Date.UTC(+y, mo - 1, 1)) ? 1 : null);
+  const refTxt = inMonth ? `${String(ref.getUTCDate()).padStart(2, '0')}/${mo}` : 'o fim do mês';
   const pendN = d.pendencias.length, pendV = d.pendencias.reduce((a, p) => a + p.total, 0);
   const st = i => T(g => g.st[i].n) + d.pendSV[i].n;
   const bar = v => `<span class="meter"><i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i>${Math.round(v * 100)}%</span>`;
   $('res').innerHTML = `
-    <h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
+    <div class="hero">${gauge(ating, ritmo)}
+      <div><h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
+      <p class="hint">${ritmo != null ? `Ritmo esperado até ${esc(refTxt)}: ${Math.round(ritmo * 100)}% da meta (${int(Math.round(meta * ritmo))} pagamentos). ${ating >= ritmo ? `<b class="up">Acima do ritmo em ${int(Math.round(pag - meta * ritmo))} pagamentos.</b>` : `<b class="down">Faltam ${int(Math.round(meta * ritmo - pag))} pagamentos para alcançar o ritmo.</b>`} ` : ''}Faltam ${int(Math.max(0, Math.round(meta - pag)))} pagamentos para bater a meta do mês.</p></div></div>
     <div class="kpis">
       <div class="kpi"><span>Pagamentos F1</span><strong>${int(pag)}</strong><em>${brl(fat)} faturado</em></div>
       <div class="kpi"><span>Assinaturas no mês</span><strong>${int(d.assinados.length)}</strong><em>${int(T(g => g.naoPagos))} ainda não pagas</em></div>
@@ -596,6 +608,19 @@ function showResult(d, cfg) {
   drawTop('n');
   $('baixar').addEventListener('click', download);
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+function gauge(v, r) {
+  const pt = f => { const a = Math.PI * (1 - Math.min(Math.max(f, 0), 1)); return [100 + 80 * Math.cos(a), 100 - 80 * Math.sin(a)]; };
+  const arc = 'M20 100 A80 80 0 0 1 180 100';
+  let mk = '';
+  if (r != null) { const a = Math.PI * (1 - Math.min(r, 1)), x1 = 100 + 64 * Math.cos(a), y1 = 100 - 64 * Math.sin(a), x2 = 100 + 98 * Math.cos(a), y2 = 100 - 98 * Math.sin(a);
+    mk = `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="gm"/><text x="${x2.toFixed(1)}" y="${(y2 - 4).toFixed(1)}" class="gl" text-anchor="${r < .4 ? 'end' : r > .6 ? 'start' : 'middle'}">ritmo ${Math.round(r * 100)}%</text>`; }
+  const cls = r == null || v >= r ? 'gv ok' : 'gv lo';
+  return `<svg class="gauge" viewBox="-20 -22 240 140" role="img" aria-label="Meta atingida: ${Math.round(v * 100)}%">
+    <path d="${arc}" class="gb" pathLength="100"/><path d="${arc}" class="${cls}" pathLength="100" stroke-dasharray="${Math.min(v, 1) * 100} 100"/>${mk}
+    <text x="100" y="88" class="gp" text-anchor="middle">${Math.round(v * 100)}%</text><text x="100" y="108" class="gs" text-anchor="middle">da meta</text>
+    <text x="20" y="116" class="gs" text-anchor="middle">0</text><text x="180" y="116" class="gs" text-anchor="middle">100%</text></svg>`;
 }
 
 async function download() {
