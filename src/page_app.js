@@ -124,6 +124,7 @@ function showResult(d, cfg) {
       <div class="kpi"><span>Vendedores engajados</span><strong>${int(d.engajamento.length)}</strong><em>meta ${int(T(g => g.metaVend))} · ${T(g => g.metaVend) ? Math.round(d.engajamento.length / T(g => g.metaVend) * 100) : 0}% atingido</em></div>
       <div class="kpi"><span>Pendências comerciais</span><strong>${int(pendN)}</strong><em>${brl(pendV)}</em></div>
     </div>
+    ${d.resc ? `<p class="hint">${int(d.resc)} contrato(s) rescindido(s) assinados ou pagos no mês foram retirados de todo o relatório.</p>` : ''}
     ${d.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}
     <div class="dl"><p><b>${esc(lastName)}</b><br><span class="hint">9 abas, com a formatação e as fórmulas do relatório original.</span></p>
       <button class="pri" id="baixar">Baixar planilha</button></div>

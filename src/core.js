@@ -64,9 +64,10 @@ const RG = (() => {
       return { vend: m.vend || SV, ger: m.ger, atd: m.atd || '' };
     };
 
-    const assinados = [], pagamentos = [], pendencias = [];
+    const assinados = [], pagamentos = [], pendencias = []; let resc = 0;
     for (const r of propRows) {
       const st = String(r[COLS.st] ?? '').trim();
+      if (/rescindido/i.test(st)) { const a = toDate(r[COLS.ass]), f = toDate(r[COLS.f1]); if ((a && +a >= ini && +a < fim) || (f && +f >= payIni && +f < fim)) resc++; continue; } // contratos rescindidos ficam fora de todo o relatório
       const dAss = toDate(r[COLS.ass]);
       if (dAss && +dAss >= ini && +dAss < fim && !/Contrato rescindido/i.test(st)) {
         assinados.push({ cod: r[COLS.cod], cli: r[COLS.cli], doc: r[COLS.doc], total: num(r[COLS.total]), web: r[COLS.web],
@@ -122,7 +123,7 @@ const RG = (() => {
     const pctSum = cfg.gerentes.reduce((s, g) => s + g.pct, 0);
     if (Math.abs(pctSum - 1) > 0.005) warnings.push(`A soma da % de participação dos gerentes é ${(pctSum * 100).toFixed(1)}%, não 100%.`);
 
-    return { assinados, pagamentos, pendencias, engajamento, vendedores, metas, linhas, pendSV, warnings, PEND, SV };
+    return { resc, assinados, pagamentos, pendencias, engajamento, vendedores, metas, linhas, pendSV, warnings, PEND, SV };
   }
 
   // ===== Escrita do Excel (ExcelJS) com a formatação do relatório original =====
