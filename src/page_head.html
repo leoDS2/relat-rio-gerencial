@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório gerencial Belcred</title>
+<meta name="claude:search" content="Ferramenta que gera o relatório gerencial diário de metas dos gerentes a partir de duas planilhas brutas: a base de propostas e o mapeamento de vendedores. A pessoa arrasta os dois arquivos, confere o resumo por gerente e baixa a planilha Excel formatada. Tem metas mensais editáveis, como um painel de acompanhamento de vendas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mut:light-dark(#5d5f6b,#9a9cad);--line:light-dark(#e3e4ea,#262838);--soft:light-dark(#f4f5f8,#161827);--acc:light-dark(#1d2bd8,#7d87ff);--accbg:light-dark(#1d2bd8,#3d48e0);--ok:light-dark(#16794a,#5fd39a);--warn:light-dark(#9a5b00,#f2b45a);--warnbg:light-dark(#fff6e6,#2a2110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:14px}
+h1{font:600 clamp(30px,4.5vw,46px)/1.05 Spectral,Georgia,serif;margin:0}
+h2{font:600 26px/1.15 Spectral,Georgia,serif;margin:0 0 12px}
+header p{margin:0;color:var(--mut);max-width:52ch}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:24px 0 16px}
+.drop{position:relative;border:2px dashed var(--line);border-radius:10px;padding:22px 20px;min-height:150px;display:flex;flex-direction:column;gap:6px;justify-content:center;background:var(--soft);transition:border-color .15s}
+.drop.over{border-color:var(--acc)}.drop.done{border-style:solid;border-color:var(--ok)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop b{font-size:18px}.drop small{color:var(--mut);font-size:14px}
+.drop .st{font-weight:600;font-size:14px;color:var(--mut)}.drop.done .st{color:var(--ok)}.drop.err .st{color:#c62828}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;margin-bottom:4px}
+.bar{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
+input[type=month],input[type=date],input[type=number],input[type=text]{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--accbg);border-color:var(--accbg);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+#res{margin-top:28px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:22px}
+.kpi{padding:14px 16px;border-inline-start:1px solid var(--line)}.kpi:first-child{border-inline-start:0}
+.kpi span{display:block;font-size:14px;color:var(--mut)}.kpi strong{font:600 32px/1.1 Spectral,serif}.kpi em{display:block;font-style:normal;font-size:14px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:end}
+th:first-child,td:first-child{text-align:start}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.meter{display:flex;align-items:center;gap:8px;justify-content:end}
+.meter i{display:block;width:90px;height:8px;background:var(--soft);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.meter i b{display:block;height:100%;background:var(--acc)}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:0 0 10px;font-size:15px}
+.err{background:#fdecec;color:#b42318;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:15px}
+.dl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 8px;padding:18px;border-radius:10px;background:var(--soft)}
+.dl p{margin:0;flex:1 1 260px}
+details{margin-top:34px;border-top:2px solid var(--ink);padding-top:12px}
+summary{font:600 22px Spectral,serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.metas td input{width:100%;min-width:90px}
+.metas td:first-child input{min-width:220px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
+.x{min-height:36px;padding:0 10px;font-size:14px}
+.rules{color:var(--mut);font-size:15px;max-width:75ch}.rules li{margin:4px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.meter{justify-content:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<header>
+  <h1>Relatório gerencial Belcred</h1>
+  <p>Arraste as duas bases do dia, confira o resumo e baixe a planilha formatada. Tudo é processado no seu navegador.</p>
+</header>
+
+<section class="drops">
+  <div class="drop" id="d1"><input type="file" id="f1" accept=".xlsx,.xls,.csv" aria-label="Base de propostas">
+    <span class="n">1</span><b>Base de propostas</b><small>propostas_geral_….xlsx</small><span class="st" id="s1">Clique ou arraste o arquivo aqui</span></div>
+  <div class="drop" id="d2"><input type="file" id="f2" accept=".xlsx,.xls,.csv" aria-label="Mapeamento de vendedores">
+    <span class="n">2</span><b>Mapeamento de vendedores</b><small>Mapeamento vendedores.xlsx</small><span class="st" id="s2">Clique ou arraste o arquivo aqui</span></div>
+</section>
+
+<div class="bar">
+  <label>Mês de referência<input type="month" id="mes"></label>
+  <label>Pagamentos F1 a partir de<input type="date" id="payFrom"></label>
+  <button class="pri" id="go" disabled>Gerar relatório</button>
+</div>
+<p class="hint" id="hint">Envie as duas bases para liberar o botão.</p>
+<div id="msg"></div>
+
+<section id="res" hidden></section>
+
+<details id="metasBox">
+  <summary>Metas do mês</summary>
+  <p class="hint">Valores guardados neste navegador para cada mês. Ao abrir um mês novo, as metas do último mês são copiadas para você ajustar.</p>
+  <div class="row">
+    <label>Meta geral de pagamentos<input type="number" id="metaGeral" min="0" step="1"></label>
+    <span class="hint" id="pctSum"></span>
+  </div>
+  <div class="scroll"><table class="metas"><thead><tr><th>Gerente</th><th>% participação na meta</th><th>Meta de vendedores engajados</th><th></th></tr></thead><tbody id="mt"></tbody></table></div>
+  <div class="row"><button id="addG">Adicionar gerente</button></div>
+</details>
+
+<details>
+  <summary>Como cada aba é montada</summary>
+  <ul class="rules">
+    <li><b>ASSINADOS</b>: propostas com data de assinatura no mês, exceto "Contrato rescindido".</li>
+    <li><b>PAGAMENTOS</b>: Fase F1 com data de pagamento entre a data "a partir de" e o fim do mês. F2 e F3 não entram.</li>
+    <li><b>PENDÊNCIAS</b>: propostas em Pendência documentos, Aguardando assinatura, Contrato pendente, Analisando documentos ou Aprovada pela mesa.</li>
+    <li><b>Vendedor, gerente e atendente</b>: buscados pelo CNPJ do integrador no mapeamento. CNPJ sem gerente vira "SEM VINCULO".</li>
+    <li><b>ENGAJAMENTO</b>: vendedores distintos com assinatura no mês. <b>VENDEDOR</b>: quem assinou no mês, com seus pagamentos.</li>
+    <li><b>CONTRATOS, MATRIZES e STATUS</b>: com as mesmas fórmulas do relatório original, então continuam editáveis no Excel.</li>
+  </ul>
+</details>
+</main>

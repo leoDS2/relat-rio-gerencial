@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório gerencial Belcred</title>
+<meta name="claude:search" content="Ferramenta que gera o relatório gerencial diário de metas dos gerentes a partir de duas planilhas brutas: a base de propostas e o mapeamento de vendedores. A pessoa arrasta os dois arquivos, confere o resumo por gerente e baixa a planilha Excel formatada. Tem metas mensais editáveis, como um painel de acompanhamento de vendas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mut:light-dark(#5d5f6b,#9a9cad);--line:light-dark(#e3e4ea,#262838);--soft:light-dark(#f4f5f8,#161827);--acc:light-dark(#1d2bd8,#7d87ff);--accbg:light-dark(#1d2bd8,#3d48e0);--ok:light-dark(#16794a,#5fd39a);--warn:light-dark(#9a5b00,#f2b45a);--warnbg:light-dark(#fff6e6,#2a2110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:14px}
+h1{font:600 clamp(30px,4.5vw,46px)/1.05 Spectral,Georgia,serif;margin:0}
+h2{font:600 26px/1.15 Spectral,Georgia,serif;margin:0 0 12px}
+header p{margin:0;color:var(--mut);max-width:52ch}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:24px 0 16px}
+.drop{position:relative;border:2px dashed var(--line);border-radius:10px;padding:22px 20px;min-height:150px;display:flex;flex-direction:column;gap:6px;justify-content:center;background:var(--soft);transition:border-color .15s}
+.drop.over{border-color:var(--acc)}.drop.done{border-style:solid;border-color:var(--ok)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop b{font-size:18px}.drop small{color:var(--mut);font-size:14px}
+.drop .st{font-weight:600;font-size:14px;color:var(--mut)}.drop.done .st{color:var(--ok)}.drop.err .st{color:#c62828}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;margin-bottom:4px}
+.bar{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
+input[type=month],input[type=date],input[type=number],input[type=text]{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--accbg);border-color:var(--accbg);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+#res{margin-top:28px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:22px}
+.kpi{padding:14px 16px;border-inline-start:1px solid var(--line)}.kpi:first-child{border-inline-start:0}
+.kpi span{display:block;font-size:14px;color:var(--mut)}.kpi strong{font:600 32px/1.1 Spectral,serif}.kpi em{display:block;font-style:normal;font-size:14px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:end}
+th:first-child,td:first-child{text-align:start}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.meter{display:flex;align-items:center;gap:8px;justify-content:end}
+.meter i{display:block;width:90px;height:8px;background:var(--soft);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.meter i b{display:block;height:100%;background:var(--acc)}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:0 0 10px;font-size:15px}
+.err{background:#fdecec;color:#b42318;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:15px}
+.dl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 8px;padding:18px;border-radius:10px;background:var(--soft)}
+.dl p{margin:0;flex:1 1 260px}
+details{margin-top:34px;border-top:2px solid var(--ink);padding-top:12px}
+summary{font:600 22px Spectral,serif;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.metas td input{width:100%;min-width:90px}
+.metas td:first-child input{min-width:220px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
+.x{min-height:36px;padding:0 10px;font-size:14px}
+.rules{color:var(--mut);font-size:15px;max-width:75ch}.rules li{margin:4px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.meter{justify-content:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<header>
+  <h1>Relatório gerencial Belcred</h1>
+  <p>Arraste as duas bases do dia, confira o resumo e baixe a planilha formatada. Tudo é processado no seu navegador.</p>
+</header>
+
+<section class="drops">
+  <div class="drop" id="d1"><input type="file" id="f1" accept=".xlsx,.xls,.csv" aria-label="Base de propostas">
+    <span class="n">1</span><b>Base de propostas</b><small>propostas_geral_….xlsx</small><span class="st" id="s1">Clique ou arraste o arquivo aqui</span></div>
+  <div class="drop" id="d2"><input type="file" id="f2" accept=".xlsx,.xls,.csv" aria-label="Mapeamento de vendedores">
+    <span class="n">2</span><b>Mapeamento de vendedores</b><small>Mapeamento vendedores.xlsx</small><span class="st" id="s2">Clique ou arraste o arquivo aqui</span></div>
+</section>
+
+<div class="bar">
+  <label>Mês de referência<input type="month" id="mes"></label>
+  <label>Pagamentos F1 a partir de<input type="date" id="payFrom"></label>
+  <button class="pri" id="go" disabled>Gerar relatório</button>
+</div>
+<p class="hint" id="hint">Envie as duas bases para liberar o botão.</p>
+<div id="msg"></div>
+
+<section id="res" hidden></section>
+
+<details id="metasBox">
+  <summary>Metas do mês</summary>
+  <p class="hint">Valores guardados neste navegador para cada mês. Ao abrir um mês novo, as metas do último mês são copiadas para você ajustar.</p>
+  <div class="row">
+    <label>Meta geral de pagamentos<input type="number" id="metaGeral" min="0" step="1"></label>
+    <span class="hint" id="pctSum"></span>
+  </div>
+  <div class="scroll"><table class="metas"><thead><tr><th>Gerente</th><th>% participação na meta</th><th>Meta de vendedores engajados</th><th></th></tr></thead><tbody id="mt"></tbody></table></div>
+  <div class="row"><button id="addG">Adicionar gerente</button></div>
+</details>
+
+<details>
+  <summary>Como cada aba é montada</summary>
+  <ul class="rules">
+    <li><b>ASSINADOS</b>: propostas com data de assinatura no mês, exceto "Contrato rescindido".</li>
+    <li><b>PAGAMENTOS</b>: Fase F1 com data de pagamento entre a data "a partir de" e o fim do mês. F2 e F3 não entram.</li>
+    <li><b>PENDÊNCIAS</b>: propostas em Pendência documentos, Aguardando assinatura, Contrato pendente, Analisando documentos ou Aprovada pela mesa.</li>
+    <li><b>Vendedor, gerente e atendente</b>: buscados pelo CNPJ do integrador no mapeamento. CNPJ sem gerente vira "SEM VINCULO".</li>
+    <li><b>ENGAJAMENTO</b>: vendedores distintos com assinatura no mês. <b>VENDEDOR</b>: quem assinou no mês, com seus pagamentos.</li>
+    <li><b>CONTRATOS, MATRIZES e STATUS</b>: com as mesmas fórmulas do relatório original, então continuam editáveis no Excel.</li>
+  </ul>
+</details>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>
+// ===== Núcleo: regras do relatório gerencial (sem dependência de interface) =====
+const RG = (() => {
+  const COLS = {
+    cod: 'Código', cli: 'Nome do cliente', doc: 'CPF/CNPJ', total: 'Valor total',
+    web: 'Código Interno Parceiro', cnpj: 'CNPJ Integrador', st: 'Stage | Status',
+    ass: 'Data de assinatura do contrato', cri: 'Data de criação', f1: 'Data de Pagamento F1'
+  };
+  const PEND = ['Proposta | Pendência documentos', 'Proposta | Aguardando assinatura',
+    'Proposta | Contrato pendente', 'Proposta | Analisando documentos', 'Proposta | Proposta aprovada pela mesa'];
+  const SV = 'SEM VINCULO';
+
+  const digits = v => String(v ?? '').replace(/\D/g, '');
+  const cnpjKey = v => { const d = digits(v); return d ? d.padStart(14, '0') : ''; };
+  const cnpjNum = v => { const d = digits(v); return d ? Number(d) : null; };
+
+  // Datas como "relógio de parede": guardadas em UTC para não sofrer fuso
+  function toDate(v) {
+    if (v == null || v === '') return null;
+    if (v instanceof Date) return isNaN(v) ? null : v;
+    if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));
+    const s = String(v).trim();
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) return new Date(Date.UTC(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+    return null;
+  }
+  const num = v => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+  const clean = v => { const s = String(v ?? '').trim(); return !s || /^#N\/?A/i.test(s) ? null : s; };
+
+  function mappingFrom(rows) {
+    const map = new Map();
+    for (const r of rows) {
+      const k = cnpjKey(r['CNPJ']); if (!k || map.has(k)) continue;
+      const g = clean(r['Gerente']);
+      map.set(k, { vend: clean(r['Vendedor']), ger: g, atd: clean(r['Atendente']) });
+    }
+    return map;
+  }
+
+  function checkColumns(rows) {
+    if (!rows.length) return ['A base de propostas está vazia.'];
+    const have = new Set(Object.keys(rows[0]));
+    return Object.values(COLS).filter(c => !have.has(c)).map(c => `Coluna "${c}" não encontrada na base de propostas.`);
+  }
+
+  // Mês de referência sugerido: mês da data de criação mais recente
+  function guessMonth(rows) {
+    let max = null;
+    for (const r of rows) { const d = toDate(r[COLS.cri]); if (d && (!max || d > max)) max = d; }
+    return max ? `${max.getUTCFullYear()}-${String(max.getUTCMonth() + 1).padStart(2, '0')}` : null;
+  }
+
+  const RG_toDate = s => toDate(s);
+  function build(propRows, vendRows, cfg) {
+    const [y, mo] = cfg.month.split('-').map(Number);
+    const ini = Date.UTC(y, mo - 1, 1), fim = Date.UTC(y, mo, 1);
+    const payIni = cfg.payFrom ? Math.max(ini, +RG_toDate(cfg.payFrom)) : ini;
+    const map = mappingFrom(vendRows);
+    const semVinc = new Map();
+    const who = r => {
+      const k = cnpjKey(r[COLS.cnpj]); const m = map.get(k);
+      if (!m || !m.ger) { semVinc.set(k, r[COLS.cnpj]); return { vend: m?.vend || SV, ger: SV, atd: m?.atd || SV }; }
+      return { vend: m.vend || SV, ger: m.ger, atd: m.atd || '' };
+    };
+
+    const assinados = [], pagamentos = [], pendencias = [];
+    for (const r of propRows) {
+      const st = String(r[COLS.st] ?? '').trim();
+      const dAss = toDate(r[COLS.ass]);
+      if (dAss && +dAss >= ini && +dAss < fim && !/Contrato rescindido/i.test(st)) {
+        assinados.push({ cod: r[COLS.cod], cli: r[COLS.cli], doc: r[COLS.doc], total: num(r[COLS.total]), web: r[COLS.web],
+          cnpj: cnpjNum(r[COLS.cnpj]), st, ass: dAss, cri: toDate(r[COLS.cri]), ...who(r) });
+      }
+      const dF1 = toDate(r[COLS.f1]);
+      if (dF1 && +dF1 >= payIni && +dF1 < fim) {
+        pagamentos.push({ cod: r[COLS.cod], cnpj: cnpjNum(r[COLS.cnpj]), fase: 'F1', pag: dF1, ass: dAss, capex: num(r[COLS.total]), web: r[COLS.web], ...who(r) });
+      }
+      if (PEND.includes(st)) {
+        pendencias.push({ cod: r[COLS.cod], cli: r[COLS.cli], doc: r[COLS.doc], total: num(r[COLS.total]), web: r[COLS.web],
+          cnpj: cnpjNum(r[COLS.cnpj]), st, cri: toDate(r[COLS.cri]), ...who(r) });
+      }
+    }
+    assinados.sort((a, b) => b.ass - a.ass);
+    pagamentos.sort((a, b) => b.pag - a.pag);
+    pendencias.sort((a, b) => (b.cri || 0) - (a.cri || 0));
+
+    // Engajamento: vendedores distintos com assinatura no mês
+    const eng = new Map();
+    for (const a of assinados) if (a.ger !== SV && !eng.has(a.vend)) eng.set(a.vend, a.ger);
+    const engajamento = [...eng].map(([vend, ger]) => ({ vend, ger }));
+
+    // Gerentes: os das metas, na ordem das metas, + novos encontrados nos dados
+    const metas = cfg.gerentes.map(g => ({ ...g }));
+    const known = new Set(metas.map(g => g.nome));
+    const novos = [];
+    for (const x of [...assinados, ...pagamentos, ...pendencias]) if (x.ger !== SV && !known.has(x.ger)) { known.add(x.ger); novos.push(x.ger); metas.push({ nome: x.ger, pct: 0, vend: 0 }); }
+
+    // Vendedor: quem assinou no mês (com seus pagamentos)
+    const vmap = new Map();
+    const vget = (n, g) => { if (!vmap.has(n)) vmap.set(n, { vend: n, ger: g, ass: 0, pag: 0, fat: 0 }); return vmap.get(n); };
+    for (const a of assinados) vget(a.vend, a.ger).ass++;
+    for (const p of pagamentos) if (vmap.has(p.vend)) { const v = vmap.get(p.vend); v.pag++; v.fat += p.capex; }
+    const vendedores = [...vmap.values()].sort((a, b) => b.fat - a.fat || b.ass - a.ass || a.vend.localeCompare(b.vend));
+
+    // Resumo por gerente (valores que as fórmulas vão produzir)
+    const by = (arr, g, f = () => 1) => arr.filter(x => x.ger === g).reduce((s, x) => s + f(x), 0);
+    const total = cfg.metaGeral;
+    const linhas = metas.map(g => {
+      const meta = g.pct * total;
+      const ass = by(assinados, g.nome), pag = by(pagamentos, g.nome), fatPag = by(pagamentos, g.nome, x => x.capex);
+      const fatAss = by(assinados, g.nome, x => x.total);
+      const naoPagos = assinados.filter(a => a.ger === g.nome && !pagamentos.some(p => p.cod === a.cod)).length;
+      const st = PEND.map(s => ({ n: pendencias.filter(p => p.ger === g.nome && p.st === s).length, v: pendencias.filter(p => p.ger === g.nome && p.st === s).reduce((t, p) => t + p.total, 0) }));
+      return { nome: g.nome, pct: g.pct, meta, ass, fatAss, pag, fatPag, ating: meta ? pag / meta : null, naoPagos, metaVend: g.vend, vendReal: engajamento.filter(e => e.ger === g.nome).length, st };
+    });
+    const pendSV = PEND.map(s => ({ n: pendencias.filter(p => p.ger === SV && p.st === s).length, v: pendencias.filter(p => p.ger === SV && p.st === s).reduce((t, p) => t + p.total, 0) }));
+
+    const warnings = [];
+    if (novos.length) warnings.push(`Gerente(s) novo(s) sem meta cadastrada: ${novos.join(', ')}. Cadastre a meta em "Metas do mês".`);
+    if (semVinc.size) warnings.push(`${semVinc.size} CNPJ(s) de integrador sem gerente na base de vendedores: ${[...semVinc.values()].slice(0, 12).join(', ')}${semVinc.size > 12 ? '…' : ''}. Esses registros entram como "SEM VINCULO".`);
+    const pctSum = cfg.gerentes.reduce((s, g) => s + g.pct, 0);
+    if (Math.abs(pctSum - 1) > 0.005) warnings.push(`A soma da % de participação dos gerentes é ${(pctSum * 100).toFixed(1)}%, não 100%.`);
+
+    return { assinados, pagamentos, pendencias, engajamento, vendedores, metas, linhas, pendSV, warnings, PEND, SV };
+  }
+
+  // ===== Escrita do Excel (ExcelJS) com a formatação do relatório original =====
+  const C = { verde: 'FFB4E5A2', verdeCl: 'FFD9F2D0', verdeEsc: 'FF8ED973', verdePag: 'FF84E291', azul: 'FF83CBEB', azulCl: 'FFC1E5F5', azulCinza: 'FFDCEAF7', cinza: 'FFAEAEAE', cinzaCl: 'FFF2F2F2', azulPag: 'FFCAEEFB', vendHdr: 'FFC0E6F5' };
+  const RS = '_-"R$"\\ * #,##0.00_-;\\-"R$"\\ * #,##0.00_-;_-"R$"\\ * "-"??_-;_-@_-';
+  const DT = 'dd/mm/yyyy hh:mm';
+  const thin = { style: 'thin' }, med = { style: 'medium' };
+  const box = s => ({ top: s, left: s, bottom: s, right: s });
+  const FONT = 'Aptos Narrow';
+
+  function style(cell, o = {}) {
+    cell.font = { name: o.font || FONT, size: o.size || 11, bold: !!o.b };
+    if (o.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } };
+    cell.alignment = { horizontal: o.al || 'center', vertical: 'middle' };
+    cell.border = box(o.border || thin);
+    if (o.nf) cell.numFmt = o.nf;
+  }
+  const put = (ws, addr, value, o) => { const c = ws.getCell(addr); c.value = value; style(c, o); return c; };
+  const F = (formula, result) => ({ formula, result: result ?? undefined });
+
+  function dataSheet(ws, headers, rows, widths) {
+    headers.forEach((h, i) => put(ws, ws.getCell(1, i + 1).address, h.t, { b: true, fill: C.verde, font: 'Calibri' }));
+    rows.forEach((r, ri) => headers.forEach((h, i) => {
+      const c = ws.getCell(ri + 2, i + 1); c.value = r[i]; style(c, { nf: h.nf, fill: h.fill, b: h.b });
+    }));
+    widths.forEach((w, i) => ws.getColumn(i + 1).width = w);
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, rows.length + 1), column: headers.length } };
+  }
+
+  function write(ExcelJS, d, cfg) {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Relatório gerencial'; wb.calcProperties.fullCalcOnLoad = true;
+    const sh = n => wb.addWorksheet(n, { views: [{ showGridLines: false }] });
+    const wsC = sh('CONTRATOS'), wsP = sh('PAGAMENTOS'), wsPe = sh('PENDÊNCIAS'), wsV = sh('VENDEDOR'), wsG = sh('GERENTE'),
+      wsE = sh('ENGAJAMENTO'), wsA = sh('ASSINADOS'), wsM = sh('MATRIZES'), wsS = sh('STATUS');
+    const n = d.metas.length, L = d.linhas, SV = d.SV;
+    const pagSet = new Set(d.pagamentos.map(p => p.cod));
+
+    // --- ASSINADOS
+    dataSheet(wsA, [{ t: 'Código' }, { t: 'Nome do cliente' }, { t: 'CPF/CNPJ' }, { t: 'Valor total', nf: RS }, { t: 'Código WEB' }, { t: 'CNPJ Integrador' },
+      { t: 'Stage | Status' }, { t: 'Data de assinatura ', nf: DT }, { t: 'Data de criação', nf: DT }, { t: 'PAGAMENTO' }, { t: 'VENDEDOR' }, { t: 'GERENTE' }, { t: 'ATENDENTE' }],
+      d.assinados.map((a, i) => [a.cod, a.cli, a.doc, a.total, a.web, a.cnpj, a.st, a.ass, a.cri,
+        F(`IF(COUNTIF(PAGAMENTOS!$A:$A,ASSINADOS!$A${i + 2})>=1,"PAGO","NÃO PAGO")`, pagSet.has(a.cod) ? 'PAGO' : 'NÃO PAGO'), a.vend, a.ger, a.atd]),
+      [17, 43, 15, 15, 18, 18, 45, 17, 17, 13, 44, 26, 13]);
+
+    // --- PAGAMENTOS
+    dataSheet(wsP, [{ t: 'Código da proposta' }, { t: 'Integrador (CNPJ)' }, { t: 'Fase' }, { t: 'Data do Pagamento', nf: DT, fill: C.azulPag, b: true }, { t: 'Data da Assinatura', nf: DT },
+      { t: 'CAPEX', nf: RS }, { t: 'Código WEB' }, { t: 'VENDEDOR' }, { t: 'GERENTE' }, { t: 'ATENDENTE' }],
+      d.pagamentos.map(p => [p.cod, p.cnpj, p.fase, p.pag, p.ass, p.capex, p.web, p.vend, p.ger, p.atd]),
+      [19, 19, 8, 18, 18, 16, 16, 45, 30, 12]);
+
+    // --- PENDÊNCIAS
+    dataSheet(wsPe, [{ t: 'Código da proposta' }, { t: 'Nome do cliente' }, { t: 'CPF/CNPJ Cliente' }, { t: 'Valor total', nf: RS }, { t: 'Código WEB' }, { t: 'Integrador (CNPJ)' },
+      { t: 'Status - Comercial' }, { t: 'Data proposta', nf: DT }, { t: 'VENDEDOR' }, { t: 'GERENTE' }, { t: 'ATENDENTE' }],
+      d.pendencias.map(p => [p.cod, p.cli, p.doc, p.total, p.web, p.cnpj, p.st, p.cri, p.vend, p.ger, p.atd]),
+      [16, 45, 17, 15, 16, 18, 34, 17, 40, 26, 13]);
+
+    // --- ENGAJAMENTO
+    dataSheet(wsE, [{ t: 'VENDEDOR' }, { t: 'GERENTE' }], d.engajamento.map(e => [e.vend, e.ger]), [44, 30]);
+
+    // --- VENDEDOR
+    ['VENDEDOR', 'ASSINADOS', 'PAGOS', 'FATURADO'].forEach((t, i) => put(wsV, wsV.getCell(1, i + 1).address, t, { b: true, fill: C.vendHdr, border: med }));
+    d.vendedores.forEach((v, i) => {
+      const r = i + 2;
+      put(wsV, `A${r}`, v.vend, { border: med });
+      put(wsV, `B${r}`, F(`COUNTIF(ASSINADOS!K:K,A${r})`, v.ass), { border: med });
+      put(wsV, `C${r}`, F(`COUNTIF(PAGAMENTOS!H:H,A${r})`, v.pag), { border: med });
+      put(wsV, `D${r}`, F(`SUMIFS(PAGAMENTOS!F:F,PAGAMENTOS!H:H,A${r})`, v.fat), { border: med, nf: RS });
+    });
+    { const r = d.vendedores.length + 2, e = r - 1;
+      put(wsV, `A${r}`, 'Total Geral', { b: true, fill: C.vendHdr, border: med });
+      put(wsV, `B${r}`, F(`SUM(B2:B${e})`), { b: true, fill: C.vendHdr, border: med });
+      put(wsV, `C${r}`, F(`SUM(C2:C${e})`), { b: true, fill: C.vendHdr, border: med });
+      put(wsV, `D${r}`, F(`SUM(D2:D${e})`), { b: true, fill: C.vendHdr, border: med, nf: RS }); }
+    [44, 14, 12, 20].forEach((w, i) => wsV.getColumn(i + 1).width = w);
+    wsV.views = [{ state: 'frozen', ySplit: 1, showGridLines: false }];
+
+    // --- GERENTE (antes tabela dinâmica: Gerente > Vendedor dos pagamentos)
+    ['Gerente / Vendedor', 'Contagem de Código da proposta', 'Soma de CAPEX'].forEach((t, i) => put(wsG, wsG.getCell(1, i + 1).address, t, { b: true, fill: C.azulCl, al: i ? 'center' : 'left' }));
+    let gr = 2;
+    const gerOrder = [...new Set([...d.metas.map(m => m.nome), SV])];
+    for (const g of gerOrder) {
+      const ps = d.pagamentos.filter(p => p.ger === g); if (!ps.length) continue;
+      put(wsG, `A${gr}`, g, { b: true, al: 'left', fill: C.azulCinza }); put(wsG, `B${gr}`, ps.length, { b: true, fill: C.azulCinza });
+      put(wsG, `C${gr}`, ps.reduce((s, p) => s + p.capex, 0), { b: true, nf: RS, fill: C.azulCinza }); gr++;
+      const vs = new Map(); for (const p of ps) { const v = vs.get(p.vend) || { n: 0, s: 0 }; v.n++; v.s += p.capex; vs.set(p.vend, v); }
+      for (const [vn, v] of [...vs].sort((a, b) => a[0].localeCompare(b[0]))) {
+        const c = put(wsG, `A${gr}`, vn, { al: 'left' }); c.alignment = { horizontal: 'left', indent: 2 };
+        put(wsG, `B${gr}`, v.n); put(wsG, `C${gr}`, v.s, { nf: RS }); gr++;
+      }
+    }
+    put(wsG, `A${gr}`, 'Total Geral', { b: true, al: 'left', fill: C.azulCl }); put(wsG, `B${gr}`, d.pagamentos.length, { b: true, fill: C.azulCl });
+    put(wsG, `C${gr}`, d.pagamentos.reduce((s, p) => s + p.capex, 0), { b: true, nf: RS, fill: C.azulCl });
+    [46, 30, 20].forEach((w, i) => wsG.getColumn(i + 1).width = w);
+
+    // --- MATRIZES
+    const mEnd = n + 2, mTot = n + 3;
+    wsM.mergeCells('A1:C1'); wsM.mergeCells('E1:F1'); wsM.mergeCells('H1:J1');
+    put(wsM, 'A1', 'ASSINATURAS', { b: true, fill: C.azul }); put(wsM, 'E1', 'ENGAJAMENTO', { b: true, fill: C.azul }); put(wsM, 'H1', 'PAGAMENTOS', { b: true, fill: C.azul });
+    put(wsM, 'L1', 'META GERAL ', { b: true, fill: C.azul }); put(wsM, 'M1', '% PART META', { b: true, fill: C.azul });
+    [['A', 'GERENTE'], ['B', 'ASSINADOS'], ['C', 'FATURADO'], ['E', 'GERENTE'], ['F', 'VENDEDORES'], ['H', 'GERENTE'], ['I', 'PAGOS'], ['J', 'FATURADO']]
+      .forEach(([c, t]) => put(wsM, `${c}2`, t, { b: true, fill: C.azulCinza }));
+    L.forEach((g, i) => {
+      const r = i + 3;
+      put(wsM, `A${r}`, g.nome, { al: 'left' }); put(wsM, `B${r}`, F(`COUNTIF(ASSINADOS!L:L,MATRIZES!A${r})`, g.ass));
+      put(wsM, `C${r}`, F(`SUMIFS(ASSINADOS!$D:$D,ASSINADOS!$L:$L,A${r})`, g.fatAss), { nf: RS });
+      put(wsM, `E${r}`, g.nome, { al: 'left' }); put(wsM, `F${r}`, F(`COUNTIF(ENGAJAMENTO!B:B,MATRIZES!E${r})`, g.vendReal));
+      put(wsM, `H${r}`, g.nome, { al: 'left' }); put(wsM, `I${r}`, F(`COUNTIF(PAGAMENTOS!I:I,MATRIZES!H${r})`, g.pag));
+      put(wsM, `J${r}`, F(`SUMIFS(PAGAMENTOS!$F:$F,PAGAMENTOS!$I:$I,H${r})`, g.fatPag), { nf: RS });
+      put(wsM, `L${i + 2}`, g.nome, { fill: 'FFFFFFFF' }); put(wsM, `M${i + 2}`, g.pct, { nf: '0.0%', fill: 'FFFFFFFF' });
+    });
+    for (const [c, nf] of [['A'], ['B'], ['C', RS], ['E'], ['F'], ['H'], ['I'], ['J', RS]]) {
+      const isLbl = ['A', 'E', 'H'].includes(c);
+      put(wsM, `${c}${mTot}`, isLbl ? 'Total Geral' : F(`SUM(${c}3:${c}${mEnd})`), { b: true, fill: C.azulCl, nf, al: isLbl ? 'left' : 'center' });
+    }
+    put(wsM, `L${n + 2}`, 'Total Geral', { b: true, fill: C.azulCl }); put(wsM, `M${n + 2}`, cfg.metaGeral, { b: true, fill: C.azulCl });
+    [24, 14, 20, 4, 24, 14, 4, 24, 12, 20, 4, 24, 14].forEach((w, i) => wsM.getColumn(i + 1).width = w);
+
+    // --- STATUS (4 blocos)
+    const blocos = [['A', 'CONT. PENDENTE', 'Proposta | Contrato pendente'], ['E', 'PEND. DOCS', 'Proposta | Pendência documentos'],
+      ['I', 'ANALISANDO DOCS', 'Proposta | Analisando documentos'], ['M', 'AG. ASSINATURA', 'Proposta | Aguardando assinatura']];
+    const col = (c, k) => String.fromCharCode(c.charCodeAt(0) + k);
+    const Lst = [...L].sort((a, b) => a.nome.localeCompare(b.nome)), sRows = [...Lst.map(g => g.nome), SV], sTot = sRows.length + 2;
+    for (const [c0, tit, st] of blocos) {
+      const c1 = col(c0, 1), c2 = col(c0, 2), si = d.PEND.indexOf(st);
+      put(wsS, `${c0}1`, 'GERENTE', { b: true, fill: C.azulCinza }); put(wsS, `${c1}1`, tit, { b: true, fill: C.azulCinza }); put(wsS, `${c2}1`, 'FATURADO', { b: true, fill: C.azulCinza });
+      sRows.forEach((g, i) => {
+        const r = i + 2, v = g === SV ? d.pendSV[si] : Lst[i].st[si];
+        put(wsS, `${c0}${r}`, g, { al: 'left' });
+        put(wsS, `${c1}${r}`, F(`COUNTIFS(PENDÊNCIAS!$J:$J,${c0}${r},PENDÊNCIAS!$G:$G,"${st}")`, v.n));
+        put(wsS, `${c2}${r}`, F(`SUMIFS(PENDÊNCIAS!$D:$D,PENDÊNCIAS!$J:$J,${c0}${r},PENDÊNCIAS!$G:$G,"${st}")`, v.v), { nf: RS });
+      });
+      put(wsS, `${c0}${sTot}`, 'Total Geral', { b: true, fill: C.azulCl, al: 'left' });
+      put(wsS, `${c1}${sTot}`, F(`SUM(${c1}2:${c1}${sTot - 1})`), { b: true, fill: C.azulCl });
+      put(wsS, `${c2}${sTot}`, F(`SUM(${c2}2:${c2}${sTot - 1})`), { b: true, fill: C.azulCl, nf: RS });
+      [24, 18, 18].forEach((w, k) => wsS.getColumn(col(c0, k)).width = w); if (c0 !== 'M') wsS.getColumn(col(c0, 3)).width = 2.5;
+    }
+
+    // --- CONTRATOS (painel)
+    const cEnd = n + 1, cTot = n + 2;
+    [['A', 'GERENTE'], ['B', 1], ['C', 'ASSINATURAS'], ['D', 'PAGAMENTOS'], ['E', 'ATINGIDO'], ['F', 'PEND. PAGAMENTO'], ['G', 'FATURADO']]
+      .forEach(([c, t]) => put(wsC, `${c}1`, t, { b: true, fill: C.verde, nf: c === 'B' ? '0%' : undefined }));
+    L.forEach((g, i) => {
+      const r = i + 2, mr = i + 2;
+      put(wsC, `A${r}`, g.nome, { fill: C.verdeCl, al: 'left' });
+      put(wsC, `B${r}`, F(`MATRIZES!M${mr}*MATRIZES!M$${n + 2}`, g.meta), { nf: '0' });
+      put(wsC, `C${r}`, F(`VLOOKUP(A${r},MATRIZES!A:B,2,0)`, g.ass));
+      put(wsC, `D${r}`, F(`VLOOKUP(A${r},MATRIZES!H:J,2,0)`, g.pag), { b: true, fill: C.verdePag, nf: '0' });
+      put(wsC, `E${r}`, F(`IFERROR(D${r}/B${r},0)`, g.ating ?? 0), { nf: '0%' });
+      put(wsC, `F${r}`, F(`COUNTIFS(ASSINADOS!J:J,"NÃO PAGO",ASSINADOS!L:L,CONTRATOS!A${r})`, g.naoPagos));
+      put(wsC, `G${r}`, F(`VLOOKUP(A${r},MATRIZES!H:J,3,0)`, g.fatPag), { nf: RS });
+    });
+    { const r = cTot, T = s => L.reduce((a, g) => a + s(g), 0);
+      put(wsC, `A${r}`, 'Total Geral', { b: true, fill: C.verdeEsc });
+      put(wsC, `B${r}`, F(`SUM(B2:B${cEnd})`, T(g => g.meta)), { b: true, fill: C.verdeEsc, nf: '0' });
+      put(wsC, `C${r}`, F(`VLOOKUP(A${r},MATRIZES!A:B,2,0)`, T(g => g.ass)), { b: true, fill: C.verdeEsc });
+      put(wsC, `D${r}`, F(`VLOOKUP(A${r},MATRIZES!H:J,2,0)`, T(g => g.pag)), { b: true, fill: C.verdeEsc });
+      put(wsC, `E${r}`, F(`IFERROR(D${r}/B${r},0)`), { b: true, fill: C.verdeEsc, nf: '0%' });
+      put(wsC, `F${r}`, F(`SUM(F2:F${cEnd})`, T(g => g.naoPagos)), { b: true, fill: C.verdeEsc });
+      put(wsC, `G${r}`, F(`SUM(G2:G${cEnd})`, T(g => g.fatPag)), { b: true, fill: C.verdeEsc, nf: RS }); }
+
+    // Engajamento (vendedores)
+    const e0 = cTot + 4;
+    wsC.mergeCells(`B${e0}:C${e0}`);
+    [['A', 'GERENTE'], ['B', 'VENDEDOR'], ['D', 'REALIZADO'], ['E', 'PORCENTAGEM']].forEach(([c, t]) => put(wsC, `${c}${e0}`, t, { b: true, fill: C.cinza }));
+    L.forEach((g, i) => {
+      const r = e0 + 1 + i; wsC.mergeCells(`B${r}:C${r}`);
+      put(wsC, `A${r}`, g.nome, { font: 'Arial', size: 10, fill: C.cinzaCl, al: 'left' });
+      put(wsC, `B${r}`, g.metaVend);
+      put(wsC, `D${r}`, F(`VLOOKUP(A${r},MATRIZES!E:F,2,0)`, g.vendReal));
+      put(wsC, `E${r}`, F(`IFERROR(D${r}/B${r},0)`, g.metaVend ? g.vendReal / g.metaVend : 0), { nf: '0%' });
+    });
+    { const r = e0 + 1 + n; wsC.mergeCells(`B${r}:C${r}`);
+      put(wsC, `A${r}`, 'Total Geral', { b: true, fill: C.cinza });
+      put(wsC, `B${r}`, F(`SUM(B${e0 + 1}:B${r - 1})`), { b: true, fill: C.cinza }); 
+      put(wsC, `D${r}`, F(`VLOOKUP(A${r},MATRIZES!E:F,2,0)`), { b: true, fill: C.cinza });
+      put(wsC, `E${r}`, F(`IFERROR(D${r}/B${r},0)`), { b: true, fill: C.cinza, nf: '0%' }); }
+
+    // Blocos de status no painel (I:K e M:O)
+    const stBlk = (c0, r0, tit, stCol) => {
+      const c1 = col(c0, 1), c2 = col(c0, 2);
+      put(wsC, `${c0}${r0}`, 'GERENTE', { b: true, fill: C.azul }); put(wsC, `${c1}${r0}`, tit, { b: true, fill: C.azul }); put(wsC, `${c2}${r0}`, 'FATURAMENTO', { b: true, fill: C.azul });
+      sRows.forEach((g, i) => {
+        const r = r0 + 1 + i;
+        put(wsC, `${c0}${r}`, g, { fill: C.azulCinza, al: 'left' });
+        put(wsC, `${c1}${r}`, F(`VLOOKUP(${c0}${r},STATUS!$${stCol}$1:$${col(stCol, 2)}$${sTot},2,0)`));
+        put(wsC, `${c2}${r}`, F(`VLOOKUP(${c0}${r},STATUS!$${stCol}$1:$${col(stCol, 2)}$${sTot},3,0)`), { nf: RS });
+      });
+      const r = r0 + 1 + sRows.length;
+      put(wsC, `${c0}${r}`, 'Total Geral', { b: true, fill: C.azul });
+      put(wsC, `${c1}${r}`, F(`SUM(${c1}${r0 + 1}:${c1}${r - 1})`), { b: true, fill: C.azul });
+      put(wsC, `${c2}${r}`, F(`SUM(${c2}${r0 + 1}:${c2}${r - 1})`), { b: true, fill: C.azul, nf: RS });
+      return r;
+    };
+    const endTop = stBlk('I', 1, 'CONT. PENDS.', 'A'); stBlk('M', 1, 'EM ANALISE', 'I');
+    stBlk('I', endTop + 2, 'AG. ASSINATURA', 'M'); stBlk('M', endTop + 2, 'PEND. DOCS.', 'E');
+    [30, 9, 18, 18, 18, 18, 19, 3, 26, 17, 19, 3, 26, 17, 19].forEach((w, i) => wsC.getColumn(i + 1).width = w);
+
+    // Fill pending cached values for formulas left without result (Excel recalcula ao abrir)
+    return wb;
+  }
+
+  return { build, write, guessMonth, checkColumns, PEND, SV, toDate };
+})();
+if (typeof module !== 'undefined') module.exports = RG;
+</script><script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const int = v => v.toLocaleString('pt-BR');
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+const DEFAULT = { metaGeral: 1250, gerentes: [
+  ['ANTONIO LUIZ MACCI', .1216, 18], ['CARLOS EDUARDO DE LIMA', .1512, 19], ['EDUARDO LUIZ DOS SANTOS', .1416, 18], ['HADASSA ROCHA', .0744, 13],
+  ['JESSICA ANDRADE DA GAMA', .1376, 21], ['LARISSA ALVES GARCIA', .1832, 20], ['JOAO VITOR KLAUS', .1784, 31], ['GABRIEL CARMO AZZOLIN', .012, 1]
+].map(([nome, pct, vend]) => ({ nome, pct, vend })) };
+const PRESET_PAY = { '2026-12': '2026-12-02' }; // lote de 01/12 entrou no fechamento de novembro
+
+const KEY = 'rg.config.v1';
+let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { store = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+store.months ||= {};
+
+let props = null, vends = null, lastBlob = null, lastName = '';
+
+function monthCfg(m) {
+  if (!store.months[m]) {
+    const prev = Object.keys(store.months).filter(k => k < m).sort().pop();
+    const base = prev ? store.months[prev] : DEFAULT;
+    store.months[m] = { metaGeral: base.metaGeral, gerentes: base.gerentes.map(g => ({ ...g })), payFrom: PRESET_PAY[m] || `${m}-01` };
+    save();
+  }
+  return store.months[m];
+}
+const curMonth = () => $('mes').value;
+
+function renderMetas() {
+  const c = monthCfg(curMonth());
+  $('metaGeral').value = c.metaGeral;
+  $('mt').innerHTML = c.gerentes.map((g, i) => `<tr>
+    <td><input type="text" id="gn${i}" data-i="${i}" data-k="nome" value="${esc(g.nome)}" aria-label="Gerente"></td>
+    <td><input type="number" id="gp${i}" data-i="${i}" data-k="pct" step="0.01" min="0" value="${+(g.pct * 100).toFixed(4)}" aria-label="% participação"></td>
+    <td><input type="number" id="gv${i}" data-i="${i}" data-k="vend" step="1" min="0" value="${g.vend}" aria-label="Meta de vendedores"></td>
+    <td><button class="x" data-del="${i}" aria-label="Remover ${esc(g.nome)}">Remover</button></td></tr>`).join('');
+  const s = c.gerentes.reduce((a, g) => a + g.pct, 0) * 100;
+  $('pctSum').textContent = `Soma das participações: ${s.toFixed(2).replace('.', ',')}%` + (Math.abs(s - 100) > 0.5 ? ' (deveria ser 100%)' : '');
+}
+
+function setStatus(n, cls, txt) { const d = $('d' + n); d.classList.remove('done', 'err'); if (cls) d.classList.add(cls); $('s' + n).textContent = txt; }
+
+function readFile(file) {
+  return new Promise((ok, bad) => {
+    const r = new FileReader();
+    r.onload = () => { try { const wb = XLSX.read(new Uint8Array(r.result), { type: 'array', dense: true }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })); } catch (e) { bad(e); } };
+    r.onerror = () => bad(r.error); r.readAsArrayBuffer(file);
+  });
+}
+
+async function onFile(n, file) {
+  if (!file) return;
+  setStatus(n, '', `Lendo ${file.name}…`);
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const rows = await readFile(file);
+    if (n === 1) {
+      const errs = RG.checkColumns(rows);
+      if (errs.length) { props = null; setStatus(n, 'err', errs[0]); }
+      else {
+        props = rows; setStatus(n, 'done', `${file.name} · ${int(rows.length)} propostas`);
+        const g = RG.guessMonth(rows); if (g && g !== curMonth()) { $('mes').value = g; onMonth(); }
+      }
+    } else {
+      if (!rows.length || !('CNPJ' in rows[0]) || !('Gerente' in rows[0])) { vends = null; setStatus(n, 'err', 'Esperava as colunas CNPJ, Vendedor, Gerente e Atendente.'); }
+      else { vends = rows; setStatus(n, 'done', `${file.name} · ${int(rows.length)} CNPJs`); }
+    }
+  } catch (e) { setStatus(n, 'err', 'Não consegui ler este arquivo. Confira se é o .xlsx certo.'); }
+  $('go').disabled = !(props && vends);
+  $('hint').textContent = props && vends ? 'Tudo pronto. Clique em Gerar relatório.' : 'Envie as duas bases para liberar o botão.';
+}
+
+function onMonth() { const c = monthCfg(curMonth()); $('payFrom').value = c.payFrom; renderMetas(); }
+
+function fileName(m) {
+  const [y, mo] = m.split('-'); const t = new Date();
+  return `META_GERENTES_X_BELCRED - Acompanhamento ${MESES[mo - 1]}.${y.slice(2)} (${String(t.getDate()).padStart(2, '0')}-${String(t.getMonth() + 1).padStart(2, '0')}).xlsx`;
+}
+
+async function generate() {
+  $('msg').innerHTML = ''; const btn = $('go'); btn.disabled = true; btn.textContent = 'Gerando…';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const m = curMonth(), c = monthCfg(m);
+    const cfg = { month: m, payFrom: c.payFrom, metaGeral: +c.metaGeral || 0, gerentes: c.gerentes.filter(g => g.nome.trim()).map(g => ({ nome: g.nome.trim().toUpperCase(), pct: +g.pct || 0, vend: +g.vend || 0 })) };
+    const d = RG.build(props, vends, cfg);
+    const wb = RG.write(ExcelJS, d, cfg);
+    const buf = await wb.xlsx.writeBuffer();
+    lastBlob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    lastName = fileName(m);
+    showResult(d, cfg);
+  } catch (e) {
+    console.error(e); $('msg').innerHTML = `<p class="err">Erro ao gerar: ${esc(e.message || e)}</p>`;
+  }
+  btn.disabled = false; btn.textContent = 'Gerar relatório';
+}
+
+function showResult(d, cfg) {
+  const L = d.linhas, T = f => L.reduce((a, g) => a + f(g), 0);
+  const meta = T(g => g.meta), pag = T(g => g.pag), fat = T(g => g.fatPag);
+  const [y, mo] = cfg.month.split('-');
+  const ating = meta ? pag / meta : 0;
+  const pendN = d.pendencias.length, pendV = d.pendencias.reduce((a, p) => a + p.total, 0);
+  const st = i => T(g => g.st[i].n) + d.pendSV[i].n;
+  const bar = v => `<span class="meter"><i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i>${Math.round(v * 100)}%</span>`;
+  $('res').innerHTML = `
+    <h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
+    <div class="kpis">
+      <div class="kpi"><span>Pagamentos F1</span><strong>${int(pag)}</strong><em>${brl(fat)} faturado</em></div>
+      <div class="kpi"><span>Assinaturas no mês</span><strong>${int(d.assinados.length)}</strong><em>${int(T(g => g.naoPagos))} ainda não pagas</em></div>
+      <div class="kpi"><span>Vendedores engajados</span><strong>${int(d.engajamento.length)}</strong><em>meta ${int(T(g => g.metaVend))}</em></div>
+      <div class="kpi"><span>Pendências comerciais</span><strong>${int(pendN)}</strong><em>${brl(pendV)}</em></div>
+    </div>
+    ${d.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}
+    <div class="dl"><p><b>${esc(lastName)}</b><br><span class="hint">9 abas, com a formatação e as fórmulas do relatório original.</span></p>
+      <button class="pri" id="baixar">Baixar planilha</button></div>
+    <p class="hint" id="dlmsg"></p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Gerente</th><th>Meta</th><th>Assinaturas</th><th>Pagamentos</th><th>Atingido</th><th>Pend. pagamento</th><th>Faturado</th><th>Vendedores</th></tr></thead>
+    <tbody>${L.map(g => `<tr><td>${esc(g.nome)}</td><td>${int(Math.round(g.meta))}</td><td>${int(g.ass)}</td><td>${int(g.pag)}</td><td>${bar(g.ating || 0)}</td><td>${int(g.naoPagos)}</td><td>${brl(g.fatPag)}</td><td>${g.vendReal} de ${g.metaVend}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total geral</td><td>${int(Math.round(meta))}</td><td>${int(T(g => g.ass))}</td><td>${int(pag)}</td><td>${bar(ating)}</td><td>${int(T(g => g.naoPagos))}</td><td>${brl(fat)}</td><td>${T(g => g.vendReal)} de ${T(g => g.metaVend)}</td></tr></tfoot></table></div>
+    <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p>`;
+  $('res').hidden = false;
+  $('baixar').addEventListener('click', download);
+  $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+async function download() {
+  const m = $('dlmsg'); m.textContent = '';
+  let dl = null; try { dl = await window.claude?.use?.('downloads'); } catch (e) {}
+  if (dl) {
+    try { await dl.save({ filename: lastName, data: lastBlob }); m.textContent = 'Planilha salva.'; }
+    catch (e) { m.textContent = e?.code === 'declined' ? 'Download cancelado.' : e?.code === 'rate_limited' ? 'Já há uma confirmação aberta. Tente de novo em instantes.' : 'Não foi possível baixar aqui. Abra esta página no claude.ai, em um computador.'; }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
+  m.textContent = 'Se o download não começou, abra esta página no claude.ai, em um computador.';
+}
+
+// eventos
+for (const n of [1, 2]) {
+  const inp = $('f' + n), d = $('d' + n);
+  inp.addEventListener('change', () => onFile(n, inp.files[0]));
+  d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+  d.addEventListener('dragleave', () => d.classList.remove('over'));
+  d.addEventListener('drop', e => { e.preventDefault(); d.classList.remove('over'); onFile(n, e.dataTransfer.files[0]); });
+}
+$('mes').addEventListener('change', () => { if (curMonth()) onMonth(); });
+$('payFrom').addEventListener('change', () => { monthCfg(curMonth()).payFrom = $('payFrom').value; save(); });
+$('metaGeral').addEventListener('input', () => { monthCfg(curMonth()).metaGeral = +$('metaGeral').value || 0; save(); });
+$('mt').addEventListener('change', e => {
+  const t = e.target, i = t.dataset.i; if (i == null) return;
+  const g = monthCfg(curMonth()).gerentes[i];
+  if (t.dataset.k === 'nome') g.nome = t.value.trim().toUpperCase(); else if (t.dataset.k === 'pct') g.pct = (+t.value || 0) / 100; else g.vend = +t.value || 0;
+  save(); renderMetas();
+});
+$('mt').addEventListener('click', e => { const i = e.target.dataset.del; if (i == null) return; monthCfg(curMonth()).gerentes.splice(+i, 1); save(); renderMetas(); });
+$('addG').addEventListener('click', () => { monthCfg(curMonth()).gerentes.push({ nome: '', pct: 0, vend: 0 }); save(); renderMetas(); $('gn' + (monthCfg(curMonth()).gerentes.length - 1)).focus(); });
+$('go').addEventListener('click', generate);
+
+// início: mês atual
+const now = new Date();
+$('mes').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+onMonth();
+}
+</script>
+</body></html>
