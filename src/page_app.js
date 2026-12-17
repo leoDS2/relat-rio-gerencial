@@ -111,7 +111,10 @@ function showResult(d, cfg) {
   const pendN = d.pendencias.length, pendV = d.pendencias.reduce((a, p) => a + p.total, 0);
   const st = i => T(g => g.st[i].n) + d.pendSV[i].n;
   const bar = v => `<span class="meter"><i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i>${Math.round(v * 100)}%</span>`;
+  lastD = d; lastCfg = cfg; lastRef = ref;
   $('res').innerHTML = `
+    <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button></div>
+    <div id="v2" hidden></div><div id="v1">
     <div class="hero">${gauge(ating, ritmo)}
       <div><h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
       <p class="hint">${ritmo != null ? `Ritmo esperado até ${esc(refTxt)}: ${Math.round(ritmo * 100)}% da meta (${int(Math.round(meta * ritmo))} pagamentos). ${ating >= ritmo ? `<b class="up">Acima do ritmo em ${int(Math.round(pag - meta * ritmo))} pagamentos.</b>` : `<b class="down">Faltam ${int(Math.round(meta * ritmo - pag))} pagamentos para alcançar o ritmo.</b>`} ` : ''}Faltam ${int(Math.max(0, Math.round(meta - pag)))} pagamentos para bater a meta do mês.</p></div></div>
@@ -131,7 +134,10 @@ function showResult(d, cfg) {
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol></section>
-    <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p>`;
+    <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
+  const tab = n => { $('v1').hidden = n !== 1; $('v2').hidden = n !== 2; $('tb1').setAttribute('aria-selected', n === 1); $('tb2').setAttribute('aria-selected', n === 2); store.tab = n; save(); };
+  $('tb1').addEventListener('click', () => tab(1)); $('tb2').addEventListener('click', () => tab(2));
+  bindV2(); renderV2(); tab(store.tab === 2 ? 2 : 1);
   $('res').hidden = false;
   const rk = new Map();
   for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
@@ -152,16 +158,16 @@ function showResult(d, cfg) {
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
-function gauge(v, r) {
+function gauge(v, r, lbl = 'da meta', cls0 = 'gauge') {
   const pt = f => { const a = Math.PI * (1 - Math.min(Math.max(f, 0), 1)); return [100 + 80 * Math.cos(a), 100 - 80 * Math.sin(a)]; };
   const arc = 'M20 100 A80 80 0 0 1 180 100';
   let mk = '';
   if (r != null) { const a = Math.PI * (1 - Math.min(r, 1)), x1 = 100 + 64 * Math.cos(a), y1 = 100 - 64 * Math.sin(a), x2 = 100 + 98 * Math.cos(a), y2 = 100 - 98 * Math.sin(a);
     mk = `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="gm"/><text x="${x2.toFixed(1)}" y="${(y2 - 4).toFixed(1)}" class="gl" text-anchor="${r < .4 ? 'end' : r > .6 ? 'start' : 'middle'}">ritmo ${Math.round(r * 100)}%</text>`; }
   const cls = r == null || v >= r ? 'gv ok' : 'gv lo';
-  return `<svg class="gauge" viewBox="-20 -22 240 140" role="img" aria-label="Meta atingida: ${Math.round(v * 100)}%">
+  return `<svg class="${cls0}" viewBox="-20 -22 240 140" role="img" aria-label="Meta atingida: ${Math.round(v * 100)}%">
     <path d="${arc}" class="gb" pathLength="100"/><path d="${arc}" class="${cls}" pathLength="100" stroke-dasharray="${Math.min(v, 1) * 100} 100"/>${mk}
-    <text x="100" y="88" class="gp" text-anchor="middle">${Math.round(v * 100)}%</text><text x="100" y="108" class="gs" text-anchor="middle">da meta</text>
+    <text x="100" y="88" class="gp" text-anchor="middle">${Math.round(v * 100)}%</text><text x="100" y="108" class="gs" text-anchor="middle">${lbl}</text>
     <text x="20" y="116" class="gs" text-anchor="middle">0</text><text x="180" y="116" class="gs" text-anchor="middle">100%</text></svg>`;
 }
 
@@ -175,6 +181,119 @@ async function download() {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
   m.textContent = window.claude ? 'Se o download não começou, abra esta página no claude.ai, em um computador.' : 'Download iniciado. Confira a pasta de downloads do navegador.';
+}
+
+// ===== Janela 2: faturamento, assinaturas e atendentes =====
+const FERIADOS_PADRAO = '2026-01-01, 2026-02-16, 2026-02-17, 2026-04-03, 2026-04-21, 2026-05-01, 2026-06-04, 2026-09-07, 2026-10-12, 2026-11-02, 2026-11-15, 2026-11-20, 2026-12-25, 2027-01-01, 2027-02-08, 2027-02-09, 2027-03-26, 2027-04-21, 2027-05-01, 2027-05-27, 2027-09-07, 2027-10-12, 2027-11-02, 2027-11-15, 2027-11-20, 2027-12-25';
+store.feriados ??= FERIADOS_PADRAO;
+store.fatBase ??= 'pag';
+let lastD = null, lastCfg = null, lastRef = null;
+
+function fatCfg(m, d) {
+  const c = monthCfg(m);
+  if (!c.fat) {
+    const prev = Object.keys(store.months).filter(k => k < m && store.months[k].fat).sort().pop();
+    const p = prev ? store.months[prev].fat : null;
+    c.fat = p ? JSON.parse(JSON.stringify(p)) : { metaGeral: 0, atendentes: [{ nome: 'THAIS', meta: 0, on: true }, { nome: 'GUSTAVO', meta: 0, on: true }], carteira: {} };
+    save();
+  }
+  // carteira: completa gerentes sem atendente com o mais comum na base de vendedores
+  if (d && vends) {
+    const cnt = {};
+    for (const r of vends) { const g = String(r['Gerente'] ?? '').trim(), a = String(r['Atendente'] ?? '').trim().toUpperCase(); if (!g || !a || /^#N/.test(g) || /^#N/.test(a)) continue; (cnt[g] ||= {})[a] = (cnt[g][a] || 0) + 1; }
+    for (const g of d.metas.map(x => x.nome)) if (!(g in c.fat.carteira)) { const o = cnt[g]; c.fat.carteira[g] = o ? Object.entries(o).sort((a, b) => b[1] - a[1])[0][0] : ''; }
+    save();
+  }
+  return c.fat;
+}
+
+const isoD = dt => `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+function diasUteis(y, mo, ate) {
+  const fer = new Set((store.feriados || '').match(/\d{4}-\d{2}-\d{2}/g) || []);
+  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(); let tot = 0, pas = 0;
+  for (let dd = 1; dd <= dim; dd++) { const dt = new Date(Date.UTC(y, mo - 1, dd)), w = dt.getUTCDay(); if (w === 0 || w === 6 || fer.has(isoD(dt))) continue; tot++; if (ate != null && dd <= ate) pas++; }
+  return { tot, pas: ate == null ? tot : pas };
+}
+
+function renderV2() {
+  const d = lastD, cfg = lastCfg; if (!d) return;
+  const [y, mo] = cfg.month.split('-').map(Number);
+  const F = fatCfg(cfg.month, d), base = store.fatBase;
+  const ref = lastRef, inMonth = ref && ref.getUTCFullYear() === y && ref.getUTCMonth() === mo - 1;
+  const du = diasUteis(y, mo, inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? null : 0));
+  const rit = du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
+  const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
+  const assOf = gs => d.assinados.filter(p => gs(p.ger)), pendOf = gs => d.pendencias.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0);
+  const all = () => true, fat = fatOf(all), ass = assOf(all), assV = ass.reduce((a, p) => a + p.total, 0), pend = pendOf(all);
+  const meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fat);
+  const baseTxt = base === 'pag' ? 'pagamentos F1' : 'assinaturas';
+  const refTxt = inMonth ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(mo).padStart(2, '0')}` : 'o fim do mês';
+  const atends = F.atendentes.filter(a => a.nome.trim());
+  const cards = atends.filter(a => a.on).map(a => {
+    const gs = g => F.carteira[g] === a.nome, f = fatOf(gs), as = assOf(gs), m = +a.meta || 0, ger = Object.keys(F.carteira).filter(gs);
+    return `<article class="ac"><div class="ach"><h3>${esc(a.nome)}</h3><span class="hint">${ger.length} gerente${ger.length === 1 ? '' : 's'}</span></div>
+      ${gauge(m ? f / m : 0, rit, 'da meta', 'gauge sm')}
+      <dl><div><dt>Faturado</dt><dd>${brl(f)}</dd></div><div><dt>Meta</dt><dd>${m ? brl(m) : 'não definida'}</dd></div>
+      <div><dt>Projeção do mês</dt><dd>${brl(proj(f))}${m ? ` · ${Math.round(proj(f) / m * 100)}%` : ''}</dd></div>
+      <div><dt>Assinaturas</dt><dd>${int(as.length)} · ${brl(as.reduce((s, p) => s + p.total, 0))}</dd></div>
+      <div><dt>Em pendências</dt><dd>${brl(pendOf(gs))}</dd></div></dl>
+      <p class="ger">${ger.map(g => esc(g)).join(' · ') || 'Nenhum gerente na carteira'}</p></article>`;
+  }).join('');
+  const semCart = d.metas.map(x => x.nome).filter(g => !atends.some(a => a.nome === F.carteira[g]));
+  $('v2').innerHTML = `
+    <div class="hero">${gauge(at, rit, 'da meta')}
+      <div><h2>${meta ? `Faturamento: ${brl(fat)} de ${brl(meta)} (${Math.round(at * 100)}%)` : `Faturamento: ${brl(fat)}`}</h2>
+      <p class="hint">${meta ? '' : '<b class="down">Defina a meta de faturamento na configuração abaixo.</b> '}Faturado = valor dos ${baseTxt} do mês. ${rit != null && meta ? `Ritmo esperado até ${esc(refTxt)}, pelos dias úteis: ${Math.round(rit * 100)}% (${brl(meta * rit)}). ${at >= rit ? `<b class="up">Acima do ritmo em ${brl(fat - meta * rit)}.</b>` : `<b class="down">Faltam ${brl(meta * rit - fat)} para o ritmo.</b>`} ` : ''}Projeção para o fim do mês: <b>${brl(pf)}</b>${meta ? ` (${Math.round(pf / meta * 100)}% da meta)` : ''}.</p></div></div>
+    <div class="kpis">
+      <div class="kpi"><span>Assinaturas no mês</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
+      <div class="kpi"><span>Projeção de assinaturas</span><strong>${int(Math.round(proj(ass.length)))}</strong><em>${brl(proj(assV))} até o fim do mês</em></div>
+      <div class="kpi"><span>Dias úteis</span><strong>${du.pas} de ${du.tot}</strong><em>faltam ${du.tot - du.pas} dias úteis</em></div>
+      <div class="kpi"><span>Valor em pendências</span><strong>${brl(pend)}</strong><em>${meta ? `faturado + pendências = ${Math.round((fat + pend) / meta * 100)}% da meta` : `${int(d.pendencias.length)} propostas`}</em></div>
+    </div>
+    <section class="top"><div class="toph"><h2>Meta por atendente</h2>
+      <div class="chips" role="group" aria-label="Atendentes exibidos">${atends.map((a, i) => `<label class="chip"><input type="checkbox" data-on="${F.atendentes.indexOf(a)}" ${a.on ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('')}</div></div>
+      ${semCart.length ? `<p class="warn">Gerente(s) fora da carteira de qualquer atendente: ${semCart.map(esc).join(', ')}.</p>` : ''}
+      <div class="acs">${cards || '<p class="hint">Nenhum atendente selecionado.</p>'}</div></section>
+    <details class="cfg" ${F._open ? 'open' : ''}><summary>Configuração das metas de faturamento</summary>
+      <div class="row"><label>Meta geral de faturamento (R$)<input type="number" id="fmg" min="0" step="1000" value="${+F.metaGeral || ''}"></label>
+        <label>Faturado considera<select id="fbase"><option value="pag" ${base === 'pag' ? 'selected' : ''}>Pagamentos F1 do mês</option><option value="ass" ${base === 'ass' ? 'selected' : ''}>Assinaturas do mês</option></select></label>
+        <span class="hint">Soma das metas dos atendentes: ${brl(atends.reduce((s, a) => s + (+a.meta || 0), 0))}</span></div>
+      <h3>Atendentes</h3>
+      <div class="scroll"><table class="metas"><thead><tr><th>Atendente</th><th>Meta de faturamento (R$)</th><th></th></tr></thead><tbody>
+      ${F.atendentes.map((a, i) => `<tr><td><input type="text" id="an${i}" data-ai="${i}" data-k="nome" value="${esc(a.nome)}" aria-label="Atendente"></td><td><input type="number" id="am${i}" data-ai="${i}" data-k="meta" min="0" step="1000" value="${+a.meta || ''}" aria-label="Meta de ${esc(a.nome)}"></td><td><button class="x" data-adel="${i}">Remover</button></td></tr>`).join('')}
+      </tbody></table></div><div class="row"><button id="addA">Adicionar atendente</button></div>
+      <h3>Carteira dos atendentes</h3>
+      <div class="scroll"><table class="metas"><thead><tr><th>Gerente</th><th>Atendente</th></tr></thead><tbody>
+      ${Object.keys(F.carteira).sort().map(g => `<tr><td>${esc(g)}</td><td><select data-cg="${esc(g)}" aria-label="Atendente de ${esc(g)}"><option value="">(nenhum)</option>${atends.map(a => `<option ${F.carteira[g] === a.nome ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></td></tr>`).join('')}
+      </tbody></table></div>
+      <h3>Feriados (não contam como dia útil)</h3>
+      <textarea id="fer" rows="3" aria-label="Feriados">${esc(store.feriados)}</textarea>
+      <p class="hint">Datas no formato AAAA-MM-DD, separadas por vírgula.</p>
+    </details>`;
+}
+
+function bindV2() {
+  const v = $('v2');
+  const F = () => fatCfg(lastCfg.month);
+  v.addEventListener('change', e => {
+    const t = e.target, f = F(); f._open = true;
+    if (t.dataset.on != null) f.atendentes[+t.dataset.on].on = t.checked;
+    else if (t.id === 'fmg') f.metaGeral = +t.value || 0;
+    else if (t.id === 'fbase') store.fatBase = t.value;
+    else if (t.dataset.ai != null) { const a = f.atendentes[+t.dataset.ai];
+      if (t.dataset.k === 'nome') { const nv = t.value.trim().toUpperCase(); for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = nv; a.nome = nv; } else a.meta = +t.value || 0; }
+    else if (t.dataset.cg != null) f.carteira[t.dataset.cg] = t.value;
+    else if (t.id === 'fer') store.feriados = t.value;
+    else return;
+    if (t.dataset.on != null) f._open = !!f._open;
+    save(); renderV2();
+  });
+  v.addEventListener('click', e => {
+    const t = e.target, f = F();
+    if (t.id === 'addA') { f.atendentes.push({ nome: '', meta: 0, on: true }); f._open = true; save(); renderV2(); $('an' + (f.atendentes.length - 1))?.focus(); }
+    else if (t.dataset.adel != null) { const a = f.atendentes.splice(+t.dataset.adel, 1)[0]; for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = ''; f._open = true; save(); renderV2(); }
+  });
+  v.addEventListener('toggle', e => { if (e.target.classList?.contains('cfg')) { F()._open = e.target.open; save(); } }, true);
 }
 
 // eventos

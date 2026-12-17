@@ -69,6 +69,14 @@ summary{font:600 22px Spectral,serif;cursor:pointer;min-height:44px;display:flex
 .gauge{width:100%;max-width:300px;display:block}.gb,.gv{fill:none;stroke-width:22;stroke-linecap:butt}.gb{stroke:var(--soft)}.gv.ok{stroke:var(--acc)}.gv.lo{stroke:#d9480f}
 .gm{stroke:var(--ink);stroke-width:2.5}.gl{font:600 11px Inter,sans-serif;fill:var(--ink)}.gp{font:700 36px Inter,sans-serif;fill:var(--ink)}.gs{font:500 11px Inter,sans-serif;fill:var(--mut)}
 b.up{color:var(--ok)}b.down{color:#b3400c}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin-bottom:22px;overflow-x:auto}.tabs button{border:0;border-radius:8px 8px 0 0;background:var(--soft);font-size:16px;padding:0 20px;white-space:nowrap}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:44px;color:var(--ink);font-weight:600;cursor:pointer}.chip input{width:18px;height:18px;accent-color:var(--acc)}
+.acs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:8px}
+.ac{border:1px solid var(--line);border-radius:12px;padding:16px 18px}.ach{display:flex;justify-content:space-between;align-items:baseline}.ac h3{margin:0;font:700 20px Inter,sans-serif}
+.gauge.sm{max-width:220px;margin:4px auto 6px;display:block;width:100%}
+.ac dl{margin:0;display:grid;gap:0}.ac dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.ac dt{color:var(--mut);font-size:14px;font-weight:500}.ac dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
+.ger{font-size:13px;color:var(--mut);margin:10px 0 0}
+.cfg h3{font:600 17px Inter,sans-serif;margin:20px 0 8px}select,textarea{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}textarea{width:100%}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.gauge{margin:0 auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.meter{justify-content:start}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
