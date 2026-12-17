@@ -230,10 +230,14 @@ function renderV2() {
   const ref = lastRef, inMonth = ref && ref.getUTCFullYear() === y && ref.getUTCMonth() === mo - 1;
   const du = diasUteis(y, mo, inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? null : 0));
   const rit = du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
+  const ferS = new Set((store.feriados || '').match(/\d{4}-\d{2}-\d{2}/g) || []);
+  const isDU = dt => { if (!dt) return false; const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !ferS.has(isoD(dt)); };
+  // valores só de dias úteis (base da projeção)
+  const fatDU = gs => (store.fatBase2 === 'pag' ? d.pagamentos.filter(p => gs(p.ger) && isDU(p.pag)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger) && isDU(p.ass)).reduce((a, p) => a + p.total, 0));
   const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
   const assOf = gs => d.assinados.filter(p => gs(p.ger)), pendOf = gs => d.pendencias.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0);
   const all = () => true, fat = fatOf(all), ass = assOf(all), assV = ass.reduce((a, p) => a + p.total, 0), pend = pendOf(all);
-  const meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fat);
+  const fdu = fatDU(all), meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.filter(p => isDU(p.ass)).length;
   const baseTxt = base === 'pag' ? 'dos pagamentos F1' : 'das assinaturas';
   const refTxt = inMonth ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(mo).padStart(2, '0')}` : 'o fim do mês';
   const atends = F.atendentes.filter(a => a.nome.trim());
@@ -242,7 +246,7 @@ function renderV2() {
     return `<article class="ac"><div class="ach"><h3>${esc(a.nome)}</h3><span class="hint">${ger.length} gerente${ger.length === 1 ? '' : 's'}</span></div>
       ${gauge(m ? f / m : 0, rit, 'da meta', 'gauge sm')}
       <dl><div><dt>Faturado</dt><dd>${brl(f)}</dd></div><div><dt>Meta</dt><dd>${m ? brl(m) : 'não definida'}</dd></div>
-      <div><dt>Projeção do mês</dt><dd>${brl(proj(f))}${m ? ` · ${Math.round(proj(f) / m * 100)}%` : ''}</dd></div>
+      <div><dt>Projeção do mês</dt><dd>${brl(proj(fatDU(gs)))}${m ? ` · ${Math.round(proj(fatDU(gs)) / m * 100)}%` : ''}</dd></div>
       <div><dt>Assinaturas</dt><dd>${int(as.length)} · ${brl(as.reduce((s, p) => s + p.total, 0))}</dd></div>
       <div><dt>Ticket médio</dt><dd>${brl(as.length ? as.reduce((s, p) => s + p.total, 0) / as.length : 0)}</dd></div>
       <div><dt>Em pendências</dt><dd>${brl(pendOf(gs))}</dd></div></dl>
@@ -257,7 +261,7 @@ function renderV2() {
     <div class="kpis">
       <div class="kpi"><span>Assinaturas no mês</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
       <div class="kpi"><span>Ticket médio</span><strong>${brl(ass.length ? assV / ass.length : 0)}</strong><em>por assinatura no mês${(() => { const pn = d.pendencias.length; return pn ? ` · pendências ${brl(pend / pn)}` : ''; })()}</em></div>
-      <div class="kpi"><span>Projeção de faturamento</span><strong>${brl(proj(fat))}</strong><em>média de ${brl(du.pas ? fat / du.pas : 0)} por dia útil × ${du.tot} dias úteis · ${int(Math.round(proj(ass.length)))} assinaturas</em></div>
+      <div class="kpi"><span>Projeção de faturamento</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis (só valores de dias úteis) · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
       <div class="kpi"><span>Dias úteis</span><strong>${du.pas} de ${du.tot}</strong><em>faltam ${du.tot - du.pas} dias úteis</em></div>
       <div class="kpi"><span>Valor em pendências</span><strong>${brl(pend)}</strong><em>${meta ? `faturado + pendências = ${Math.round((fat + pend) / meta * 100)}% da meta` : `${int(d.pendencias.length)} propostas`}</em></div>
     </div>
