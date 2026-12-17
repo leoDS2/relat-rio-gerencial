@@ -56,6 +56,14 @@ summary{font:600 22px Spectral,serif;cursor:pointer;min-height:44px;display:flex
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
 .x{min-height:36px;padding:0 10px;font-size:14px}
 .rules{color:var(--mut);font-size:15px;max-width:75ch}.rules li{margin:4px 0}
+.top{margin:30px 0 10px}.toph{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-bottom:6px}.toph h2{margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{border:0;border-radius:0;font-size:15px;padding:0 16px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#topl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));column-gap:28px}
+#topl li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.pos{font:600 24px/1 Spectral,serif;color:var(--acc);text-align:center}#topl li:nth-child(-n+3) .pos{font-size:30px}
+.who b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small,.nums small{display:block;color:var(--mut);font-size:13px}
+.who i{display:block;height:6px;margin-top:6px;background:var(--soft);border-radius:3px;overflow:hidden}.who i b{height:100%;background:var(--acc)}
+.nums{text-align:end}.nums strong{font-size:16px;white-space:nowrap}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.meter{justify-content:start}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -565,8 +573,23 @@ function showResult(d, cfg) {
     <div class="scroll"><table class="stack"><thead><tr><th>Gerente</th><th>Meta</th><th>Assinaturas</th><th>Pagamentos</th><th>Atingido</th><th>Pend. pagamento</th><th>Faturado</th><th>Vendedores</th></tr></thead>
     <tbody>${L.map(g => `<tr><td>${esc(g.nome)}</td><td>${int(Math.round(g.meta))}</td><td>${int(g.ass)}</td><td>${int(g.pag)}</td><td>${bar(g.ating || 0)}</td><td>${int(g.naoPagos)}</td><td>${brl(g.fatPag)}</td><td>${g.vendReal} de ${g.metaVend}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total geral</td><td>${int(Math.round(meta))}</td><td>${int(T(g => g.ass))}</td><td>${int(pag)}</td><td>${bar(ating)}</td><td>${int(T(g => g.naoPagos))}</td><td>${brl(fat)}</td><td>${T(g => g.vendReal)} de ${T(g => g.metaVend)}</td></tr></tfoot></table></div>
+    <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
+      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button></div></div>
+      <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p>`;
   $('res').hidden = false;
+  const rk = new Map();
+  for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
+  for (const a of d.assinados) if (rk.has(a.vend)) rk.get(a.vend).a++;
+  const drawTop = by => {
+    const arr = [...rk.values()].sort(by === 'n' ? (a, b) => b.n - a.n || b.s - a.s : (a, b) => b.s - a.s || b.n - a.n).slice(0, 10);
+    const mx = arr.length ? arr[0][by] : 1;
+    $('topl').innerHTML = arr.map((v, i) => `<li><span class="pos">${i + 1}</span><div class="who"><b>${esc(v.vend)}</b><small>${esc(v.ger)}</small><i><b style="width:${Math.max(2, v[by] / mx * 100)}%"></b></i></div>
+      <div class="nums"><strong>${by === 'n' ? int(v.n) + ' pag.' : brl(v.s)}</strong><small>${by === 'n' ? brl(v.s) : int(v.n) + ' pagamentos'} · ${int(v.a)} assin.</small></div></li>`).join('');
+    $('tq').setAttribute('aria-pressed', by === 'n'); $('tf').setAttribute('aria-pressed', by === 's');
+  };
+  $('tq').addEventListener('click', () => drawTop('n')); $('tf').addEventListener('click', () => drawTop('s'));
+  drawTop('n');
   $('baixar').addEventListener('click', download);
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -580,7 +603,7 @@ async function download() {
     return;
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
-  m.textContent = 'Se o download não começou, abra esta página no claude.ai, em um computador.';
+  m.textContent = window.claude ? 'Se o download não começou, abra esta página no claude.ai, em um computador.' : 'Download iniciado. Confira a pasta de downloads do navegador.';
 }
 
 // eventos

@@ -121,8 +121,23 @@ function showResult(d, cfg) {
     <div class="scroll"><table class="stack"><thead><tr><th>Gerente</th><th>Meta</th><th>Assinaturas</th><th>Pagamentos</th><th>Atingido</th><th>Pend. pagamento</th><th>Faturado</th><th>Vendedores</th></tr></thead>
     <tbody>${L.map(g => `<tr><td>${esc(g.nome)}</td><td>${int(Math.round(g.meta))}</td><td>${int(g.ass)}</td><td>${int(g.pag)}</td><td>${bar(g.ating || 0)}</td><td>${int(g.naoPagos)}</td><td>${brl(g.fatPag)}</td><td>${g.vendReal} de ${g.metaVend}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total geral</td><td>${int(Math.round(meta))}</td><td>${int(T(g => g.ass))}</td><td>${int(pag)}</td><td>${bar(ating)}</td><td>${int(T(g => g.naoPagos))}</td><td>${brl(fat)}</td><td>${T(g => g.vendReal)} de ${T(g => g.metaVend)}</td></tr></tfoot></table></div>
+    <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
+      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button></div></div>
+      <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p>`;
   $('res').hidden = false;
+  const rk = new Map();
+  for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
+  for (const a of d.assinados) if (rk.has(a.vend)) rk.get(a.vend).a++;
+  const drawTop = by => {
+    const arr = [...rk.values()].sort(by === 'n' ? (a, b) => b.n - a.n || b.s - a.s : (a, b) => b.s - a.s || b.n - a.n).slice(0, 10);
+    const mx = arr.length ? arr[0][by] : 1;
+    $('topl').innerHTML = arr.map((v, i) => `<li><span class="pos">${i + 1}</span><div class="who"><b>${esc(v.vend)}</b><small>${esc(v.ger)}</small><i><b style="width:${Math.max(2, v[by] / mx * 100)}%"></b></i></div>
+      <div class="nums"><strong>${by === 'n' ? int(v.n) + ' pag.' : brl(v.s)}</strong><small>${by === 'n' ? brl(v.s) : int(v.n) + ' pagamentos'} · ${int(v.a)} assin.</small></div></li>`).join('');
+    $('tq').setAttribute('aria-pressed', by === 'n'); $('tf').setAttribute('aria-pressed', by === 's');
+  };
+  $('tq').addEventListener('click', () => drawTop('n')); $('tf').addEventListener('click', () => drawTop('s'));
+  drawTop('n');
   $('baixar').addEventListener('click', download);
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -136,7 +151,7 @@ async function download() {
     return;
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
-  m.textContent = 'Se o download não começou, abra esta página no claude.ai, em um computador.';
+  m.textContent = window.claude ? 'Se o download não começou, abra esta página no claude.ai, em um computador.' : 'Download iniciado. Confira a pasta de downloads do navegador.';
 }
 
 // eventos
