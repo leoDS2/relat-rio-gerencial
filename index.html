@@ -564,7 +564,7 @@ function showResult(d, cfg) {
     <div class="kpis">
       <div class="kpi"><span>Pagamentos F1</span><strong>${int(pag)}</strong><em>${brl(fat)} faturado</em></div>
       <div class="kpi"><span>Assinaturas no mês</span><strong>${int(d.assinados.length)}</strong><em>${int(T(g => g.naoPagos))} ainda não pagas</em></div>
-      <div class="kpi"><span>Vendedores engajados</span><strong>${int(d.engajamento.length)}</strong><em>meta ${int(T(g => g.metaVend))}</em></div>
+      <div class="kpi"><span>Vendedores engajados</span><strong>${int(d.engajamento.length)}</strong><em>meta ${int(T(g => g.metaVend))} · ${T(g => g.metaVend) ? Math.round(d.engajamento.length / T(g => g.metaVend) * 100) : 0}% atingido</em></div>
       <div class="kpi"><span>Pendências comerciais</span><strong>${int(pendN)}</strong><em>${brl(pendV)}</em></div>
     </div>
     ${d.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}
@@ -575,21 +575,24 @@ function showResult(d, cfg) {
     <tbody>${L.map(g => `<tr><td>${esc(g.nome)}</td><td>${int(Math.round(g.meta))}</td><td>${int(g.ass)}</td><td>${int(g.pag)}</td><td>${bar(g.ating || 0)}</td><td>${int(g.naoPagos)}</td><td>${brl(g.fatPag)}</td><td>${g.vendReal} de ${g.metaVend}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total geral</td><td>${int(Math.round(meta))}</td><td>${int(T(g => g.ass))}</td><td>${int(pag)}</td><td>${bar(ating)}</td><td>${int(T(g => g.naoPagos))}</td><td>${brl(fat)}</td><td>${T(g => g.vendReal)} de ${T(g => g.metaVend)}</td></tr></tfoot></table></div>
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
-      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button></div></div>
+      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p>`;
   $('res').hidden = false;
   const rk = new Map();
   for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
-  for (const a of d.assinados) if (rk.has(a.vend)) rk.get(a.vend).a++;
+  for (const a of d.assinados) { if (a.ger === d.SV) continue; if (!rk.has(a.vend)) rk.set(a.vend, { vend: a.vend, ger: a.ger, n: 0, s: 0, a: 0 }); rk.get(a.vend).a++; }
   const drawTop = by => {
-    const arr = [...rk.values()].sort(by === 'n' ? (a, b) => b.n - a.n || b.s - a.s : (a, b) => b.s - a.s || b.n - a.n).slice(0, 10);
+    const cmp = { n: (a, b) => b.n - a.n || b.s - a.s, s: (a, b) => b.s - a.s || b.n - a.n, a: (a, b) => b.a - a.a || b.n - a.n || b.s - a.s }[by];
+    const arr = [...rk.values()].sort(cmp).slice(0, 10);
+    const main = v => by === 'n' ? int(v.n) + ' pag.' : by === 's' ? brl(v.s) : int(v.a) + ' assin.';
+    const sub = v => by === 'n' ? `${brl(v.s)} · ${int(v.a)} assin.` : by === 's' ? `${int(v.n)} pagamentos · ${int(v.a)} assin.` : `${int(v.n)} pag. · ${brl(v.s)}`;
     const mx = arr.length ? arr[0][by] : 1;
     $('topl').innerHTML = arr.map((v, i) => `<li><span class="pos">${i + 1}</span><div class="who"><b>${esc(v.vend)}</b><small>${esc(v.ger)}</small><i><b style="width:${Math.max(2, v[by] / mx * 100)}%"></b></i></div>
-      <div class="nums"><strong>${by === 'n' ? int(v.n) + ' pag.' : brl(v.s)}</strong><small>${by === 'n' ? brl(v.s) : int(v.n) + ' pagamentos'} · ${int(v.a)} assin.</small></div></li>`).join('');
-    $('tq').setAttribute('aria-pressed', by === 'n'); $('tf').setAttribute('aria-pressed', by === 's');
+      <div class="nums"><strong>${main(v)}</strong><small>${sub(v)}</small></div></li>`).join('');
+    $('tq').setAttribute('aria-pressed', by === 'n'); $('tf').setAttribute('aria-pressed', by === 's'); $('ta').setAttribute('aria-pressed', by === 'a');
   };
-  $('tq').addEventListener('click', () => drawTop('n')); $('tf').addEventListener('click', () => drawTop('s'));
+  $('tq').addEventListener('click', () => drawTop('n')); $('tf').addEventListener('click', () => drawTop('s')); $('ta').addEventListener('click', () => drawTop('a'));
   drawTop('n');
   $('baixar').addEventListener('click', download);
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
