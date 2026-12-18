@@ -6,7 +6,7 @@
 <title>Relatório gerencial Belcred</title>
 <meta name="claude:search" content="Ferramenta que gera o relatório gerencial diário de metas dos gerentes a partir de duas planilhas brutas: a base de propostas e o mapeamento de vendedores. A pessoa arrasta os dois arquivos, confere o resumo por gerente e baixa a planilha Excel formatada. Tem metas mensais editáveis, como um painel de acompanhamento de vendas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#ffffff;--ink:#0b0d12;--mut:#3b3f4c;--line:#c9ccd6;--soft:#eef4fb;--acc:#1565c0;--accbg:#12855a;--grn:#16a34a;--blu:#1565c0;--navy:#0d3b66;--ok:#0e7a43;--warn:#6b3f00;--warnbg:#fff1d6}
 :root[data-theme]{color-scheme:light}
@@ -113,6 +113,54 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .ddt tfoot td.hl{background:var(--blu);color:#fff}
 .ddt input{width:90px;text-align:center;font-weight:700;font-size:15px;padding:4px 6px;border:2px solid var(--blu);border-radius:6px;background:#fff}
 .ddt input.ddd{width:auto;margin-left:8px;border-color:#fff;color:var(--navy);text-transform:none;letter-spacing:0}
+
+.pdfb{background:#fff;color:#3d5fa3;border:2px solid #5276b9}.pdfb:not(:disabled):hover{background:#eef2fa}.pdfb:disabled{opacity:.5;cursor:not-allowed}
+#pdfr{position:fixed;left:-20000px;top:0;--blu:#5276b9;--grn:#45a27c;--navy:#2c4a86;--acc:#5276b9;--line:#d5dbe7;font-size:14px}
+#pdfr .pg{width:1123px;height:794px;box-sizing:border-box;padding:0 34px;background:#fff;display:flex;flex-direction:column;overflow:hidden;margin-bottom:10px}
+#pdfr .pg>header{display:flex;align-items:center;gap:18px;height:74px;flex:none;border-bottom:3px solid #45a27c;box-shadow:0 3px 0 #5276b9;margin-bottom:16px;padding:0}
+#pdfr .pg>header img{height:50px}
+#pdfr .pg>header div{flex:1;display:flex;flex-direction:column;border-left:1px solid #d5dbe7;padding-left:18px}
+#pdfr .pg>header b{font:700 20px/1.1 Poppins,Inter,sans-serif;color:#2c4a86}
+#pdfr .pg>header span{font:500 14px Poppins,Inter,sans-serif;color:#45a27c}
+#pdfr .pg>header em{font:600 15px Poppins,Inter,sans-serif;color:#5276b9;font-style:normal}
+#pdfr main{flex:1;min-height:0;overflow:hidden}
+#pdfr main>.in{display:flex;flex-direction:column;gap:14px}
+#pdfr .in>*{margin-top:0!important;margin-bottom:0!important;flex:none}
+#pdfr #topl{grid-template-columns:1fr 1fr}#pdfr #topl li{padding:6px 0}
+#pdfr .acs{grid-template-columns:1fr 1fr}
+#pdfr .two{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}#pdfr .two .hint{font-size:11px}
+#pdfr .ins li{font-size:12px}
+#pdfr .pg>footer{height:34px;flex:none;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #d5dbe7;font:500 11px Poppins,Inter,sans-serif;color:#6b7280}
+#pdfr h2,#pdfr h3{font-family:Poppins,Inter,sans-serif;color:#2c4a86}
+#pdfr h2{font-size:19px;font-weight:600}
+#pdfr th{background:#5276b9;padding-block:7px;font-size:12px}
+#pdfr .gt th{background:#e8eef8;color:#2c4a86}
+#pdfr td{padding:6px 10px;font-size:13px}
+#pdfr .eng3 td.eb{padding-top:6px;padding-bottom:6px}
+#pdfr .hint{font-size:12px}
+#pdfr .kpis{border-top-color:#45a27c}
+#pdfr .kpi strong{font-size:24px}
+#pdfr .hero{padding:12px 18px}
+#pdfr .gauge{max-width:240px}
+#pdfr .ddt tr.tt th{background:#2c4a86}
+#pdfr .ddt thead tr:not(.tt) th{background:#e8eef8;color:#2c4a86}
+#pdfr .ddt td{padding:5px 8px}
+#pdfr b.inv{font-weight:700}
+#pdfr .ddt tr.tt b.inv{background:#fff;color:#2c4a86;border-radius:5px;padding:2px 10px;margin-left:6px}
+#pdfr .ddt tfoot b.inv{display:inline-block;min-width:60px;border:2px solid #5276b9;border-radius:6px;padding:2px 8px}
+#pdfr .rx h1{font:700 30px/1.1 Poppins,Inter,sans-serif;color:#2c4a86;margin:4px 0 2px}
+#pdfr .rx .sub{margin:0 0 16px;color:#4b5563;font-size:14px}
+#pdfr .pks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+#pdfr .pk{border:1px solid #d5dbe7;border-top:5px solid #5276b9;border-radius:10px;padding:12px 14px}
+#pdfr .pk.g{border-top-color:#45a27c}#pdfr .pk.o{border-top-color:#f59e0b}
+#pdfr .pk span{display:block;font:600 12px Poppins,Inter,sans-serif;color:#4b5563;text-transform:uppercase;letter-spacing:.03em}
+#pdfr .pk strong{display:block;font:700 23px/1.25 Poppins,Inter,sans-serif;color:#2c4a86;white-space:nowrap}
+#pdfr .pk em{font-style:normal;font-size:12px;color:#4b5563}
+#pdfr .ins{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#pdfr .ins>div{border-radius:10px;padding:12px 16px;background:#f5f8fc}
+#pdfr .ins h3{margin:0 0 6px;font-size:16px}#pdfr .ins h3.g{color:#2f8a64}#pdfr .ins h3.o{color:#c2410c}
+#pdfr .ins ul{margin:0;padding-left:18px}#pdfr .ins li{font-size:12.5px;line-height:1.45;margin:4px 0}
+#pdfr .ins>div:first-child li::marker{color:#45a27c}#pdfr .ins>div:last-child li::marker{color:#f59e0b}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -134,6 +182,7 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
   <label>Mês de referência<input type="month" id="mes"></label>
   <label>Pagamentos F1 a partir de<input type="date" id="payFrom"></label>
   <button class="pri" id="go" disabled>Gerar relatório</button>
+  <button class="pdfb" id="pdf" disabled title="Gere o relatório primeiro">Baixar PDF para a Diretoria</button>
 </div>
 <p class="hint" id="hint">Envie as duas bases para liberar o botão.</p>
 <div id="msg"></div>
