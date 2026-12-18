@@ -126,7 +126,7 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 #pdfr main{flex:1;min-height:0;overflow:hidden}
 #pdfr main>.in{display:flex;flex-direction:column;gap:14px}
 #pdfr .in>*{margin-top:0!important;margin-bottom:0!important;flex:none}
-#pdfr #topl{grid-template-columns:1fr 1fr}#pdfr #topl li{padding:6px 0}
+#pdfr #topl{grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column}#pdfr #topl li{padding:6px 0}
 #pdfr .acs{grid-template-columns:1fr 1fr}
 #pdfr .two{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}#pdfr .two .hint{font-size:11px}
 #pdfr .ins li{font-size:12px}
@@ -171,6 +171,7 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .edg .ex{fill:var(--navy);font:700 14px Inter,sans-serif;text-transform:uppercase}
 .lg{margin-left:10px;white-space:nowrap}.lg i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin:0 6px 0 10px}.lg i.m{background:var(--blu)}.lg i.r{background:var(--grn)}
 #pdfr .edg{width:1053px;height:347px}
+@media(min-width:1100px){#topl{grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
