@@ -97,11 +97,11 @@ const RG = (() => {
     const novos = [];
     for (const x of [...assinados, ...pagamentos, ...pendencias]) if (x.ger !== SV && !known.has(x.ger)) { known.add(x.ger); novos.push(x.ger); metas.push({ nome: x.ger, pct: 0, vend: 0 }); }
 
-    // Vendedor: quem assinou no mês (com seus pagamentos)
+    // Vendedor: lista tirada da aba PAGAMENTOS (quem teve pagamento no período), depois entra o nº de assinados de cada um
     const vmap = new Map();
     const vget = (n, g) => { if (!vmap.has(n)) vmap.set(n, { vend: n, ger: g, ass: 0, pag: 0, fat: 0 }); return vmap.get(n); };
-    for (const a of assinados) vget(a.vend, a.ger).ass++;
-    for (const p of pagamentos) if (vmap.has(p.vend)) { const v = vmap.get(p.vend); v.pag++; v.fat += p.capex; }
+    for (const p of pagamentos) { const v = vget(p.vend, p.ger); v.pag++; v.fat += p.capex; }
+    for (const a of assinados) if (vmap.has(a.vend)) vmap.get(a.vend).ass++;
     const vendedores = [...vmap.values()].sort((a, b) => b.fat - a.fat || b.ass - a.ass || a.vend.localeCompare(b.vend));
 
     // Resumo por gerente (valores que as fórmulas vão produzir)
