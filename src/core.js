@@ -187,11 +187,12 @@ const RG = (() => {
 
     // --- VENDEDOR
     ['VENDEDOR', 'ASSINADOS', 'PAGOS', 'FATURADO'].forEach((t, i) => put(wsV, wsV.getCell(1, i + 1).address, t, { b: true, fill: C.vendHdr, border: med }));
-    // do menor para o maior: Faturado > Assinados > Pagos; os 10 maiores ficam em verde e negrito
-    const vOrd = [...d.vendedores].sort((a, b) => a.fat - b.fat || a.ass - b.ass || a.pag - b.pag || a.vend.localeCompare(b.vend));
+    // do menor para o maior (como a classificação em níveis do Excel: Faturado, depois Assinados, depois Pagos):
+    // resultado final = Pagos, desempate por Assinados e depois Faturado; os 10 maiores ficam em verde e negrito
+    const vOrd = [...d.vendedores].sort((a, b) => a.pag - b.pag || a.ass - b.ass || a.fat - b.fat || a.vend.localeCompare(b.vend));
     const topV = new Set(vOrd.filter(v => v.fat > 0 || v.ass > 0 || v.pag > 0).slice(-10));
     vOrd.forEach((v, i) => {
-      const r = i + 2, hi = topV.has(v), o = hi ? { border: med, b: true, color: 'FF0E6B2E', fill: 'FFD9F2D0' } : { border: med };
+      const r = i + 2, hi = topV.has(v), o = hi ? { border: med, b: true, color: 'FF1E6B1E', fill: 'FFB4E5A2' } : { border: med };
       put(wsV, `A${r}`, v.vend, o);
       put(wsV, `B${r}`, F(`COUNTIF(ASSINADOS!K:K,A${r})`, v.ass), o);
       put(wsV, `C${r}`, F(`COUNTIF(PAGAMENTOS!H:H,A${r})`, v.pag), o);
