@@ -190,7 +190,7 @@ store.fatBase2 ??= 'ass';
 const FAT_DEF = { metaGeral: 22000000, atendentes: [{ nome: 'THAIS', meta: 11440000, on: true }, { nome: 'GUSTAVO', meta: 10560000, on: true }],
   carteira: { 'CARLOS EDUARDO DE LIMA': 'THAIS', 'JESSICA ANDRADE DA GAMA': 'THAIS', 'LARISSA ALVES GARCIA': 'THAIS', 'GABRIEL CARMO AZZOLIN': 'THAIS', 'ANTONIO LUIZ MACCI': 'GUSTAVO', 'JOAO VITOR KLAUS': 'GUSTAVO', 'EDUARDO LUIZ DOS SANTOS': 'GUSTAVO', 'HADASSA ROCHA': 'GUSTAVO' },
   pct: { 'CARLOS EDUARDO DE LIMA': .146, 'JESSICA ANDRADE DA GAMA': .138, 'LARISSA ALVES GARCIA': .186, 'GABRIEL CARMO AZZOLIN': .012, 'ANTONIO LUIZ MACCI': .122, 'JOAO VITOR KLAUS': .173, 'EDUARDO LUIZ DOS SANTOS': .15, 'HADASSA ROCHA': .074 } };
-let lastD = null, lastCfg = null, lastRef = null;
+let lastD = null, lastCfg = null, lastRef = null, per = {};
 
 function fatCfg(m, d) {
   const c = monthCfg(m);
@@ -248,47 +248,61 @@ function calendario(y, mo) {
 }
 
 function renderV2() {
-  const d = lastD, cfg = lastCfg; if (!d) return;
+  const D0 = lastD, cfg = lastCfg; if (!D0) return;
   const [y, mo] = cfg.month.split('-').map(Number);
-  const F = fatCfg(cfg.month, d), base = store.fatBase2;
+  const F = fatCfg(cfg.month, D0), base = store.fatBase2;
   const ref = lastRef, inMonth = ref && ref.getUTCFullYear() === y && ref.getUTCMonth() === mo - 1;
-  const du = diasUteis(y, mo, inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? null : 0));
-  const rit = du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
+  // período escolhido (padrão: mês inteiro)
+  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  if (per.m !== cfg.month) per = { m: cfg.month, de: 1, ate: dim };
+  const de = per.de, ate = per.ate, custom = de !== 1 || ate !== dim;
+  const inP = dt => !!dt && dt.getUTCDate() >= de && dt.getUTCDate() <= ate;
+  const d = { ...D0, assinados: D0.assinados.filter(p => inP(p.ass)), pagamentos: D0.pagamentos.filter(p => inP(p.pag)) };
+  const refDay = inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? dim : 0);
+  const duR = (a, b) => { let n = 0; for (let dd = a; dd <= b; dd++) if (isUtil(new Date(Date.UTC(y, mo - 1, dd)))) n++; return n; };
+  const duMes = duR(1, dim), du = { tot: duR(de, ate), pas: duR(de, Math.min(ate, refDay)) }, frac = duMes ? du.tot / duMes : 1;
+  const f2 = n => String(n).padStart(2, '0'), perTxt = `${f2(de)}/${f2(mo)} a ${f2(ate)}/${f2(mo)}`;
+  const rit = du.tot && du.pas < du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
   const isDU = dt => !!dt && isUtil(dt);
   // valores só de dias úteis (base da projeção)
   const fatDU = gs => fatOf(gs); // valores de fim de semana/feriado somam no último dia útil anterior
   const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
   const assOf = gs => d.assinados.filter(p => gs(p.ger)), pendOf = gs => d.pendencias.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0);
   const all = () => true, fat = fatOf(all), ass = assOf(all), assV = ass.reduce((a, p) => a + p.total, 0), pend = pendOf(all);
-  const fdu = fatDU(all), meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.length;
+  const fdu = fatDU(all), meta = (+F.metaGeral || 0) * frac, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.length;
   const baseTxt = base === 'pag' ? 'dos pagamentos F1' : 'das assinaturas';
-  const refTxt = inMonth ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(mo).padStart(2, '0')}` : 'o fim do mês';
+  const refTxt = `${f2(Math.max(de, Math.min(ate, refDay)))}/${f2(mo)}`;
   const atends = F.atendentes.filter(a => a.nome.trim());
   const cards = atends.filter(a => a.on).map(a => {
-    const gs = g => F.carteira[g] === a.nome, f = fatOf(gs), as = assOf(gs), m = +a.meta || 0, ger = Object.keys(F.carteira).filter(gs);
+    const gs = g => F.carteira[g] === a.nome, f = fatOf(gs), as = assOf(gs), m = (+a.meta || 0) * frac, ger = Object.keys(F.carteira).filter(gs);
     return `<article class="ac"><div class="ach"><h3>${esc(a.nome)}</h3><span class="hint">${ger.length} gerente${ger.length === 1 ? '' : 's'}</span></div>
       ${gauge(m ? f / m : 0, rit, 'da meta', 'gauge sm')}
       <dl><div><dt>Faturado</dt><dd>${brl(f)}</dd></div><div><dt>Meta</dt><dd>${m ? brl(m) : 'não definida'}</dd></div>
-      <div><dt>Projeção do mês</dt><dd>${brl(proj(fatDU(gs)))}${m ? ` · ${Math.round(proj(fatDU(gs)) / m * 100)}%` : ''}</dd></div>
+      <div><dt>Projeção ${custom ? 'do período' : 'do mês'}</dt><dd>${brl(proj(fatDU(gs)))}${m ? ` · ${Math.round(proj(fatDU(gs)) / m * 100)}%` : ''}</dd></div>
       <div><dt>Assinaturas</dt><dd>${int(as.length)} · ${brl(as.reduce((s, p) => s + p.total, 0))}</dd></div>
       <div><dt>Ticket médio</dt><dd>${brl(as.length ? as.reduce((s, p) => s + p.total, 0) / as.length : 0)}</dd></div>
       <div><dt>Em pendências</dt><dd>${brl(pendOf(gs))}</dd></div></dl>
       ${ger.length ? `<table class="gt"><thead><tr><th>Gerente</th><th>Meta</th><th>Faturado</th><th>%</th></tr></thead><tbody>${ger.map(g => { const mg = (F.pct[g] || 0) * meta, fg = fatOf(x => x === g); return `<tr><td>${esc(g)}</td><td>${mg ? brl(mg) : '-'}</td><td>${brl(fg)}</td><td>${mg ? Math.round(fg / mg * 100) + '%' : '-'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="ger">Nenhum gerente na carteira</p>'}
-      ${m && meta && Math.abs(ger.reduce((s2, g) => s2 + (F.pct[g] || 0), 0) * meta - m) > 1000 ? `<p class="ger">A soma das metas dos gerentes (${brl(ger.reduce((s2, g) => s2 + (F.pct[g] || 0), 0) * meta)}) é diferente da meta individual (${brl(m)}).</p>` : ''}</article>`;
+      ${m && meta && Math.abs(ger.reduce((s2, g) => s2 + (F.pct[g] || 0), 0) * meta - m) > 1000 * frac ? `<p class="ger">A soma das metas dos gerentes (${brl(ger.reduce((s2, g) => s2 + (F.pct[g] || 0), 0) * meta)}) é diferente da meta individual (${brl(m)}).</p>` : ''}</article>`;
   }).join('');
   const semCart = d.metas.map(x => x.nome).filter(g => !atends.some(a => a.nome === F.carteira[g]));
   $('v2').innerHTML = `
+    <div class="per"><b>Período</b>
+      <label>De<input type="date" id="pde" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(de)}"></label>
+      <label>Até<input type="date" id="pate" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(ate)}"></label>
+      <button id="pall" ${custom ? '' : 'disabled'}>Mês inteiro</button>
+      <span class="hint">${custom ? `Mostrando ${perTxt}: ${du.tot} dias úteis. As metas ficam proporcionais a esses dias (${Math.round(frac * 100)}% da meta do mês). Pendências mostram a situação atual.` : `Mês inteiro: ${duMes} dias úteis.`}</span></div>
     <div class="hero">${gauge(at, rit, 'da meta')}
-      <div><h2>${meta ? `Faturamento: ${brl(fat)} de ${brl(meta)} (${Math.round(at * 100)}%)` : `Faturamento: ${brl(fat)}`}</h2>
-      <p class="hint">${meta ? '' : '<b class="down">Defina a meta de faturamento na configuração abaixo.</b> '}Faturado = valor ${baseTxt} do mês. ${rit != null && meta ? `Ritmo esperado até ${esc(refTxt)}, pelos dias úteis: ${Math.round(rit * 100)}% (${brl(meta * rit)}). ${at >= rit ? `<b class="up">Acima do ritmo em ${brl(fat - meta * rit)}.</b>` : `<b class="down">Faltam ${brl(meta * rit - fat)} para o ritmo.</b>`} ` : ''}Projeção (média por dia útil × ${du.tot} dias úteis): <b>${brl(pf)}</b>${meta ? ` (${Math.round(pf / meta * 100)}% da meta)` : ''}.</p></div></div>
+      <div><h2>${custom ? `${perTxt} · ` : ''}${meta ? `Faturamento: ${brl(fat)} de ${brl(meta)} (${Math.round(at * 100)}%)` : `Faturamento: ${brl(fat)}`}</h2>
+      <p class="hint">${meta ? '' : '<b class="down">Defina a meta de faturamento na configuração abaixo.</b> '}Faturado = valor ${baseTxt} ${custom ? 'do período' : 'do mês'}. ${rit != null && meta ? `Ritmo esperado até ${esc(refTxt)}, pelos dias úteis: ${Math.round(rit * 100)}% (${brl(meta * rit)}). ${at >= rit ? `<b class="up">Acima do ritmo em ${brl(fat - meta * rit)}.</b>` : `<b class="down">Faltam ${brl(meta * rit - fat)} para o ritmo.</b>`} ` : ''}Projeção ${custom ? 'para o período' : 'do mês'} (média por dia útil × ${du.tot} dias úteis): <b>${brl(pf)}</b>${meta ? ` (${Math.round(pf / meta * 100)}% da meta)` : ''}.</p></div></div>
     <div class="kpis">
-      <div class="kpi"><span>Assinaturas no mês</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
-      <div class="kpi"><span>Ticket médio</span><strong>${brl(ass.length ? assV / ass.length : 0)}</strong><em>por assinatura no mês${(() => { const pn = d.pendencias.length; return pn ? ` · pendências ${brl(pend / pn)}` : ''; })()}</em></div>
-      <div class="kpi"><span>Projeção de faturamento</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
+      <div class="kpi"><span>Assinaturas ${custom ? 'no período' : 'no mês'}</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
+      <div class="kpi"><span>Ticket médio</span><strong>${brl(ass.length ? assV / ass.length : 0)}</strong><em>por assinatura ${custom ? 'no período' : 'no mês'}${(() => { const pn = d.pendencias.length; return pn ? ` · pendências ${brl(pend / pn)}` : ''; })()}</em></div>
+      <div class="kpi"><span>Projeção de faturamento${custom ? ' no período' : ''}</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
       <div class="kpi"><span>Dias úteis</span><strong>${du.pas} de ${du.tot}</strong><em>faltam ${du.tot - du.pas} dias úteis</em></div>
       <div class="kpi"><span>Valor em pendências</span><strong>${brl(pend)}</strong><em>${meta ? `faturado + pendências = ${Math.round((fat + pend) / meta * 100)}% da meta` : `${int(d.pendencias.length)} propostas`}</em></div>
     </div>
-    ${dailyTable(d, y, mo, isDU, du, inMonth ? ref : null)}
+    ${dailyTable(d, y, mo, isDU, du, inMonth ? ref : null, de, ate)}
     <section class="top"><div class="toph"><h2>Meta por atendente</h2>
       <div class="chips" role="group" aria-label="Atendentes exibidos">${atends.map((a, i) => `<label class="chip"><input type="checkbox" data-on="${F.atendentes.indexOf(a)}" ${a.on ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('')}</div></div>
       ${semCart.length ? `<p class="warn">Gerente(s) fora da carteira de qualquer atendente: ${semCart.map(esc).join(', ')}.</p>` : ''}
@@ -311,9 +325,9 @@ function renderV2() {
     </details>`;
 }
 
-function dailyTable(d, y, mo, isDU, du, ref) {
+function dailyTable(d, y, mo, isDU, du, ref, de, ate) {
   const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(), rows = [];
-  for (let dd = 1; dd <= dim; dd++) {
+  for (let dd = de; dd <= ate; dd++) {
     const dt = new Date(Date.UTC(y, mo - 1, dd));
     if (isDU(dt) || !rows.length) rows.push({ ini: dd, fim: dd, n: 0, v: 0 }); else rows[rows.length - 1].fim = dd;
   }
@@ -340,7 +354,14 @@ function bindV2() {
   const v = $('v2');
   const F = () => fatCfg(lastCfg.month);
   v.addEventListener('change', e => {
-    const t = e.target, f = F(); f._open = true;
+    const t = e.target;
+    if (t.id === 'pde' || t.id === 'pate') {
+      const v = +(t.value || '').slice(8, 10); if (!v) return;
+      if (t.id === 'pde') per.de = v; else per.ate = v;
+      if (per.de > per.ate) { if (t.id === 'pde') per.ate = per.de; else per.de = per.ate; }
+      renderV2(); return;
+    }
+    const f = F(); f._open = true;
     if (t.dataset.on != null) f.atendentes[+t.dataset.on].on = t.checked;
     else if (t.id === 'fmg') f.metaGeral = +t.value || 0;
     else if (t.id === 'fbase') store.fatBase2 = t.value;
@@ -354,6 +375,7 @@ function bindV2() {
   });
   v.addEventListener('click', e => {
     const t = e.target, f = F();
+    if (t.id === 'pall') { per = {}; renderV2(); return; }
     if (t.dataset.du) { const ov = duOverrides(t.dataset.du.slice(0, 7)), dt = new Date(t.dataset.du + 'T00:00:00Z'); ov[t.dataset.du] = !isUtil(dt); F()._open = true; save(); renderV2(); return; }
     if (t.id === 'addA') { f.atendentes.push({ nome: '', meta: 0, on: true }); f._open = true; save(); renderV2(); $('an' + (f.atendentes.length - 1))?.focus(); }
     else if (t.dataset.adel != null) { const a = f.atendentes.splice(+t.dataset.adel, 1)[0]; for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = ''; f._open = true; save(); renderV2(); }
