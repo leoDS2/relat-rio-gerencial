@@ -186,7 +186,6 @@ async function download() {
 
 // ===== Janela 2: faturamento, assinaturas e atendentes =====
 const FERIADOS_PADRAO = '2026-01-01, 2026-02-16, 2026-02-17, 2026-04-03, 2026-04-21, 2026-05-01, 2026-06-04, 2026-09-07, 2026-10-12, 2026-11-02, 2026-11-15, 2026-11-20, 2026-12-25, 2027-01-01, 2027-02-08, 2027-02-09, 2027-03-26, 2027-04-21, 2027-05-01, 2027-05-27, 2027-09-07, 2027-10-12, 2027-11-02, 2027-11-15, 2027-11-20, 2027-12-25';
-store.feriados ??= FERIADOS_PADRAO;
 store.fatBase2 ??= 'ass';
 const FAT_DEF = { metaGeral: 22000000, atendentes: [{ nome: 'THAIS', meta: 11440000, on: true }, { nome: 'GUSTAVO', meta: 10560000, on: true }],
   carteira: { 'CARLOS EDUARDO DE LIMA': 'THAIS', 'JESSICA ANDRADE DA GAMA': 'THAIS', 'LARISSA ALVES GARCIA': 'THAIS', 'GABRIEL CARMO AZZOLIN': 'THAIS', 'ANTONIO LUIZ MACCI': 'GUSTAVO', 'JOAO VITOR KLAUS': 'GUSTAVO', 'EDUARDO LUIZ DOS SANTOS': 'GUSTAVO', 'HADASSA ROCHA': 'GUSTAVO' },
@@ -216,11 +215,36 @@ function fatCfg(m, d) {
 }
 
 const isoD = dt => `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+// Feriados nacionais calculados para qualquer ano (fixos + Carnaval, Sexta-feira Santa e Corpus Christi)
+function feriadosNac(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1, pascoa = Date.UTC(y, mes - 1, dia), D = 86400000;
+  const s = new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(x => `${y}-${x}`));
+  for (const off of [-48, -47, -2, 60]) s.add(isoD(new Date(pascoa + off * D)));
+  return s;
+}
+const PRESET_DU = { '2026-12': { '2026-12-31': false } }; // 31/12 sem expediente, como na planilha do Heitor
+function duOverrides(m) { const c = monthCfg(m); if (!c.du) { c.du = { ...(PRESET_DU[m] || {}) }; save(); } return c.du; }
+function isUtil(dt) {
+  const iso = isoD(dt), ov = duOverrides(iso.slice(0, 7));
+  if (iso in ov) return ov[iso];
+  const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !feriadosNac(dt.getUTCFullYear()).has(iso);
+}
 function diasUteis(y, mo, ate) {
-  const fer = new Set((store.feriados || '').match(/\d{4}-\d{2}-\d{2}/g) || []);
   const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(); let tot = 0, pas = 0;
-  for (let dd = 1; dd <= dim; dd++) { const dt = new Date(Date.UTC(y, mo - 1, dd)), w = dt.getUTCDay(); if (w === 0 || w === 6 || fer.has(isoD(dt))) continue; tot++; if (ate != null && dd <= ate) pas++; }
+  for (let dd = 1; dd <= dim; dd++) { if (!isUtil(new Date(Date.UTC(y, mo - 1, dd)))) continue; tot++; if (ate != null && dd <= ate) pas++; }
   return { tot, pas: ate == null ? tot : pas };
+}
+function calendario(y, mo) {
+  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(), first = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay(), nat = feriadosNac(y);
+  const cells = Array.from({ length: first }, () => '<span></span>');
+  for (let dd = 1; dd <= dim; dd++) {
+    const dt = new Date(Date.UTC(y, mo - 1, dd)), iso = isoD(dt), u = isUtil(dt), w = dt.getUTCDay();
+    const tag = nat.has(iso) ? 'feriado' : (w === 0 || w === 6) ? 'fim de semana' : '';
+    cells.push(`<button class="cd ${u ? 'u' : 'n'}" data-du="${iso}" aria-pressed="${u}" title="${tag || (u ? 'dia útil' : 'sem expediente')}">${dd}${tag ? `<small>${tag === 'feriado' ? 'fer.' : ''}</small>` : ''}</button>`);
+  }
+  return `<div class="cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<b>${x}</b>`).join('')}${cells.join('')}</div>`;
 }
 
 function renderV2() {
@@ -230,8 +254,7 @@ function renderV2() {
   const ref = lastRef, inMonth = ref && ref.getUTCFullYear() === y && ref.getUTCMonth() === mo - 1;
   const du = diasUteis(y, mo, inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? null : 0));
   const rit = du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
-  const ferS = new Set((store.feriados || '').match(/\d{4}-\d{2}-\d{2}/g) || []);
-  const isDU = dt => { if (!dt) return false; const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !ferS.has(isoD(dt)); };
+  const isDU = dt => !!dt && isUtil(dt);
   // valores só de dias úteis (base da projeção)
   const fatDU = gs => fatOf(gs); // valores de fim de semana/feriado somam no último dia útil anterior
   const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
@@ -282,9 +305,9 @@ function renderV2() {
       <div class="scroll"><table class="metas"><thead><tr><th>Gerente</th><th>% do gerente sob a meta</th><th>Atendente</th></tr></thead><tbody>
       ${Object.keys(F.carteira).sort().map(g => `<tr><td>${esc(g)}</td><td><input type="number" id="pg${esc(g).replace(/\W/g, '')}" data-pg="${esc(g)}" step="0.1" min="0" value="${+((F.pct[g] || 0) * 100).toFixed(2)}" aria-label="% de ${esc(g)}"></td><td><select data-cg="${esc(g)}" aria-label="Atendente de ${esc(g)}"><option value="">(nenhum)</option>${atends.map(a => `<option ${F.carteira[g] === a.nome ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></td></tr>`).join('')}
       </tbody></table></div>
-      <h3>Feriados (não contam como dia útil)</h3>
-      <textarea id="fer" rows="3" aria-label="Feriados">${esc(store.feriados)}</textarea>
-      <p class="hint">Datas no formato AAAA-MM-DD, separadas por vírgula.</p>
+      <h3>Dias úteis de ${esc(MESES[mo - 1])}: ${du.tot}</h3>
+      <p class="hint">Feriados nacionais já vêm marcados. Clique num dia para alternar entre útil (verde) e sem expediente (cinza). O ajuste vale só para este mês.</p>
+      ${calendario(y, mo)}
     </details>`;
 }
 
@@ -325,13 +348,13 @@ function bindV2() {
     else if (t.dataset.ai != null) { const a = f.atendentes[+t.dataset.ai];
       if (t.dataset.k === 'nome') { const nv = t.value.trim().toUpperCase(); for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = nv; a.nome = nv; } else a.meta = +t.value || 0; }
     else if (t.dataset.cg != null) f.carteira[t.dataset.cg] = t.value;
-    else if (t.id === 'fer') store.feriados = t.value;
     else return;
     if (t.dataset.on != null) f._open = !!f._open;
     save(); renderV2();
   });
   v.addEventListener('click', e => {
     const t = e.target, f = F();
+    if (t.dataset.du) { const ov = duOverrides(t.dataset.du.slice(0, 7)), dt = new Date(t.dataset.du + 'T00:00:00Z'); ov[t.dataset.du] = !isUtil(dt); F()._open = true; save(); renderV2(); return; }
     if (t.id === 'addA') { f.atendentes.push({ nome: '', meta: 0, on: true }); f._open = true; save(); renderV2(); $('an' + (f.atendentes.length - 1))?.focus(); }
     else if (t.dataset.adel != null) { const a = f.atendentes.splice(+t.dataset.adel, 1)[0]; for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = ''; f._open = true; save(); renderV2(); }
   });
