@@ -76,6 +76,7 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .gauge.sm{max-width:220px;margin:4px auto 6px;display:block;width:100%}
 .ac dl{margin:0;display:grid;gap:0}.ac dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.ac dt{color:var(--mut);font-size:14px;font-weight:500}.ac dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
 .gt{font-size:13px;margin-top:10px}.gt th{background:#e6f0fa;color:var(--navy);padding:6px 8px}.gt td{padding:6px 8px;white-space:normal}.gt td:first-child{font-size:12px}
+.daily td:first-child{font-weight:600}.daily tr.fut td{color:var(--mut);background:#fafbfc}.daily tr.fut td:first-child{font-weight:500}
 .ger{font-size:13px;color:var(--mut);margin:10px 0 0}
 .cfg h3{font:600 17px Inter,sans-serif;margin:20px 0 8px}select,textarea{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}textarea{width:100%}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.gauge{margin:0 auto}}
@@ -701,11 +702,11 @@ function renderV2() {
   const ferS = new Set((store.feriados || '').match(/\d{4}-\d{2}-\d{2}/g) || []);
   const isDU = dt => { if (!dt) return false; const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !ferS.has(isoD(dt)); };
   // valores só de dias úteis (base da projeção)
-  const fatDU = gs => (store.fatBase2 === 'pag' ? d.pagamentos.filter(p => gs(p.ger) && isDU(p.pag)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger) && isDU(p.ass)).reduce((a, p) => a + p.total, 0));
+  const fatDU = gs => fatOf(gs); // valores de fim de semana/feriado somam no último dia útil anterior
   const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
   const assOf = gs => d.assinados.filter(p => gs(p.ger)), pendOf = gs => d.pendencias.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0);
   const all = () => true, fat = fatOf(all), ass = assOf(all), assV = ass.reduce((a, p) => a + p.total, 0), pend = pendOf(all);
-  const fdu = fatDU(all), meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.filter(p => isDU(p.ass)).length;
+  const fdu = fatDU(all), meta = +F.metaGeral || 0, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.length;
   const baseTxt = base === 'pag' ? 'dos pagamentos F1' : 'das assinaturas';
   const refTxt = inMonth ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(mo).padStart(2, '0')}` : 'o fim do mês';
   const atends = F.atendentes.filter(a => a.nome.trim());
@@ -729,10 +730,11 @@ function renderV2() {
     <div class="kpis">
       <div class="kpi"><span>Assinaturas no mês</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
       <div class="kpi"><span>Ticket médio</span><strong>${brl(ass.length ? assV / ass.length : 0)}</strong><em>por assinatura no mês${(() => { const pn = d.pendencias.length; return pn ? ` · pendências ${brl(pend / pn)}` : ''; })()}</em></div>
-      <div class="kpi"><span>Projeção de faturamento</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis (só valores de dias úteis) · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
+      <div class="kpi"><span>Projeção de faturamento</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
       <div class="kpi"><span>Dias úteis</span><strong>${du.pas} de ${du.tot}</strong><em>faltam ${du.tot - du.pas} dias úteis</em></div>
       <div class="kpi"><span>Valor em pendências</span><strong>${brl(pend)}</strong><em>${meta ? `faturado + pendências = ${Math.round((fat + pend) / meta * 100)}% da meta` : `${int(d.pendencias.length)} propostas`}</em></div>
     </div>
+    ${dailyTable(d, y, mo, isDU, du, inMonth ? ref : null)}
     <section class="top"><div class="toph"><h2>Meta por atendente</h2>
       <div class="chips" role="group" aria-label="Atendentes exibidos">${atends.map((a, i) => `<label class="chip"><input type="checkbox" data-on="${F.atendentes.indexOf(a)}" ${a.on ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('')}</div></div>
       ${semCart.length ? `<p class="warn">Gerente(s) fora da carteira de qualquer atendente: ${semCart.map(esc).join(', ')}.</p>` : ''}
@@ -753,6 +755,31 @@ function renderV2() {
       <textarea id="fer" rows="3" aria-label="Feriados">${esc(store.feriados)}</textarea>
       <p class="hint">Datas no formato AAAA-MM-DD, separadas por vírgula.</p>
     </details>`;
+}
+
+function dailyTable(d, y, mo, isDU, du, ref) {
+  const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(), rows = [];
+  for (let dd = 1; dd <= dim; dd++) {
+    const dt = new Date(Date.UTC(y, mo - 1, dd));
+    if (isDU(dt) || !rows.length) rows.push({ ini: dd, fim: dd, n: 0, v: 0 }); else rows[rows.length - 1].fim = dd;
+  }
+  const useP = store.fatBase2 === 'pag';
+  for (const x of (useP ? d.pagamentos : d.assinados)) {
+    const dt = useP ? x.pag : x.ass; if (!dt) continue; const dd = dt.getUTCDate();
+    const r = rows.find(r => dd >= r.ini && dd <= r.fim); if (r) { r.n++; r.v += useP ? x.capex : x.total; }
+  }
+  const N = du.tot, cut = ref ? ref.getUTCDate() : dim, el = rows.filter(r => r.ini <= cut).length;
+  const lbl = r => { const f = n => String(n).padStart(2, '0'); const m = f(mo); return r.ini === r.fim ? `${f(r.ini)}/${m}/${y}` : Array.from({ length: r.fim - r.ini + 1 }, (_, k) => `${f(r.ini + k)}/${m}`).join(' - '); };
+  let an = 0, av = 0; const tk = [];
+  const body = rows.map((r, i) => {
+    const past = r.ini <= cut; if (past) { an += r.n; av += r.v; if (r.n) tk.push(r.v / r.n); }
+    const pr = av / (i + 1) * N;
+    return `<tr class="${past ? '' : 'fut'}"><td>${esc(lbl(r))}</td><td>${past ? int(r.n) : ''}</td><td>${int(an)}</td><td>${past ? brl(r.v) : ''}</td><td>${brl(av)}</td><td>${past && r.n ? brl(r.v / r.n) : ''}</td><td>${brl(pr)}</td></tr>`;
+  }).join('');
+  const tkm = tk.length ? tk.reduce((a, b) => a + b, 0) / tk.length : 0;
+  return `<section class="top"><div class="toph"><h2>Desenvolvimento dia a dia</h2><span class="hint">Sábados, domingos e feriados entram na linha do último dia útil. Projeção = acumulado ÷ linhas passadas × ${N} dias úteis.</span></div>
+    <div class="scroll"><table class="daily"><thead><tr><th>Dia</th><th>Assinaturas</th><th>Ass. acumulado</th><th>Faturado no dia</th><th>Fat. acumulado</th><th>TKM</th><th>Projeção</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><td>Total</td><td>${int(an)}</td><td>-</td><td>-</td><td>${brl(av)}</td><td>${brl(tkm)}</td><td>${brl(el ? av / el * N : 0)}</td></tr></tfoot></table></div></section>`;
 }
 
 function bindV2() {
