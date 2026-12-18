@@ -132,6 +132,7 @@ function showResult(d, cfg) {
     <div class="scroll"><table class="stack"><thead><tr><th>Gerente</th><th>Meta</th><th>Assinaturas</th><th>Pagamentos</th><th>Atingido</th><th>Pend. pagamento</th><th>Faturado</th><th>Vendedores</th></tr></thead>
     <tbody>${L.map(g => `<tr><td>${esc(g.nome)}</td><td>${int(Math.round(g.meta))}</td><td>${int(g.ass)}</td><td>${int(g.pag)}</td><td>${bar(g.ating || 0)}</td><td>${int(g.naoPagos)}</td><td>${brl(g.fatPag)}</td><td>${g.vendReal} de ${g.metaVend}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total geral</td><td>${int(Math.round(meta))}</td><td>${int(T(g => g.ass))}</td><td>${int(pag)}</td><td>${bar(ating)}</td><td>${int(T(g => g.naoPagos))}</td><td>${brl(fat)}</td><td>${T(g => g.vendReal)} de ${T(g => g.metaVend)}</td></tr></tfoot></table></div>
+    ${engaj(L, T(g => g.vendReal), T(g => g.metaVend))}
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol></section>
@@ -414,4 +415,16 @@ $('go').addEventListener('click', generate);
 const now = new Date();
 $('mes').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 onMonth();
+
+function engaj(L, tr, tm) {
+  const rows = L.filter(g => g.metaVend || g.vendReal).map(g => ({ nome: g.nome, r: g.vendReal || 0, m: g.metaVend || 0 }))
+    .sort((a, b) => (b.m ? b.r / b.m : 0) - (a.m ? a.r / a.m : 0));
+  const pc = x => x.m ? x.r / x.m : 0;
+  const max = Math.max(1, ...rows.map(pc), tm ? tr / tm : 0);
+  const line = (x, tot) => { const p = pc(x), w = Math.max(p / max * 100, 0.5), ok = p >= 1;
+    return `<tr${tot ? ' class="tot"' : ''}><td>${esc(x.nome)}</td><td class="en">${x.r} de ${x.m}</td><td class="eb"><div class="b3"><i class="${ok ? 'ok' : 'lo'}" style="width:${w.toFixed(1)}%"></i><s style="left:${(100 / max).toFixed(1)}%"></s></div></td><td class="p ${ok ? 'ok' : 'lo'}">${Math.round(p * 100)}%</td></tr>`; };
+  return `<section class="top eng"><div class="toph"><h2>Engajamento de vendedores por gerente</h2><span class="hint">Vendedores que assinaram no mês ÷ meta de vendedores. A linha tracejada marca 100%.</span></div>
+    <div class="scroll"><table class="eng3"><thead><tr><th>Gerente</th><th>Engajados</th><th>Engajamento</th><th>%</th></tr></thead>
+    <tbody>${rows.map(x => line(x)).join('')}</tbody><tfoot>${line({ nome: 'Total geral', r: tr, m: tm }, 1)}</tfoot></table></div></section>`;
+}
 }
