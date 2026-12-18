@@ -189,6 +189,9 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .fz.on{border-color:#b9e2c7;background:#f0faf4}.fz>b{color:var(--navy)}.fz>.hint{flex:1 1 420px;margin:0}
 .fzf{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--accbg);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
 .fzf input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+.drop .rm{display:none;position:absolute;top:10px;right:10px;z-index:2;min-height:32px;padding:0 12px;font-size:13px;border-color:#e5a3a3;color:#b42318;background:#fff}
+.drop.done .rm,.drop.err .rm{display:inline-block}.drop .rm:hover{background:#fdecec}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -201,11 +204,11 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 
 <section class="drops">
   <div class="drop" id="d1"><input type="file" id="f1" accept=".xlsx,.xls,.csv" aria-label="Base de propostas">
-    <span class="n">1</span><b>Base de propostas</b><small>propostas_geral_….xlsx</small><span class="st" id="s1">Clique ou arraste o arquivo aqui</span></div>
+    <span class="n">1</span><b>Base de propostas</b><small>propostas_geral_….xlsx</small><span class="st" id="s1">Clique ou arraste o arquivo aqui</span><button type="button" class="rm" id="rm1" aria-label="Remover arquivo">Remover</button></div>
   <div class="drop" id="d2"><input type="file" id="f2" accept=".xlsx,.xls,.csv" aria-label="Mapeamento de vendedores">
-    <span class="n">2</span><b>Mapeamento de vendedores</b><small>Mapeamento vendedores.xlsx</small><span class="st" id="s2">Clique ou arraste o arquivo aqui</span></div>
+    <span class="n">2</span><b>Mapeamento de vendedores</b><small>Mapeamento vendedores.xlsx</small><span class="st" id="s2">Clique ou arraste o arquivo aqui</span><button type="button" class="rm" id="rm2" aria-label="Remover arquivo">Remover</button></div>
   <div class="drop opt" id="d3"><input type="file" id="f3" accept=".xlsx,.xls,.csv" aria-label="Base de integradores">
-    <span class="n">3</span><b>Base de integradores <small>(opcional)</small></b><small>todos_os_dados_de_integradores_….xlsx · para a janela Contratos de parceria</small><span class="st" id="s3">Clique ou arraste o arquivo aqui</span></div>
+    <span class="n">3</span><b>Base de integradores <small>(opcional)</small></b><small>todos_os_dados_de_integradores_….xlsx · para a janela Contratos de parceria</small><span class="st" id="s3">Clique ou arraste o arquivo aqui</span><button type="button" class="rm" id="rm3" aria-label="Remover arquivo">Remover</button></div>
 </section>
 
 <div class="bar">
@@ -620,8 +623,20 @@ function renderMetas() {
   $('pctSum').textContent = `Soma das participações: ${s.toFixed(2).replace('.', ',')}%` + (Math.abs(s - 100) > 0.5 ? ' (deveria ser 100%)' : '');
 }
 
+const EMPTY = 'Clique ou arraste o arquivo aqui';
+function clearFile(n) {
+  if (n === 1) props = null; else if (n === 2) vends = null; else { integs = null; integName = ''; if (lastD) renderV4(); }
+  $('f' + n).value = ''; setStatus(n, '', EMPTY); refreshGo();
+}
+function refreshGo() {
+  $('go').disabled = !(props && vends);
+  $('hint').textContent = props && vends ? (lastD ? 'Bases prontas. Clique em Gerar relatório para atualizar o painel com elas.' : 'Tudo pronto. Clique em Gerar relatório.') : 'Envie as duas bases para liberar o botão.';
+}
 function setStatus(n, cls, txt) { const d = $('d' + n); d.classList.remove('done', 'err'); if (cls) d.classList.add(cls); $('s' + n).textContent = txt; }
 
+function readBook(file) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => { try { ok(XLSX.read(new Uint8Array(r.result), { type: 'array', dense: true })); } catch (e) { bad(e); } }; r.onerror = () => bad(r.error); r.readAsArrayBuffer(file); });
+}
 function readFile(file) {
   return new Promise((ok, bad) => {
     const r = new FileReader();
@@ -652,8 +667,7 @@ async function onFile(n, file) {
       else { vends = rows; setStatus(n, 'done', `${file.name} · ${int(rows.length)} CNPJs`); }
     }
   } catch (e) { setStatus(n, 'err', 'Não consegui ler este arquivo. Confira se é o .xlsx certo.'); }
-  $('go').disabled = !(props && vends);
-  $('hint').textContent = props && vends ? 'Tudo pronto. Clique em Gerar relatório.' : 'Envie as duas bases para liberar o botão.';
+  refreshGo();
 }
 
 function onMonth() { const c = monthCfg(curMonth()); $('payFrom').value = c.payFrom; renderMetas(); }
@@ -981,6 +995,7 @@ function bindV2() {
 for (const n of [1, 2, 3]) {
   const inp = $('f' + n), d = $('d' + n);
   inp.addEventListener('change', () => onFile(n, inp.files[0]));
+  $('rm' + n).addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); clearFile(n); });
   d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
   d.addEventListener('dragleave', () => d.classList.remove('over'));
   d.addEventListener('drop', e => { e.preventDefault(); d.classList.remove('over'); onFile(n, e.dataTransfer.files[0]); });
@@ -1195,15 +1210,18 @@ function bindV4() {
     if (e.target.id !== 'fzFile') return;
     const f = e.target.files[0], msg = $('fzMsg'); if (!f) return; msg.textContent = 'Lendo…';
     try {
-      const rows = await readFile(f), P = parcData(); if (!rows.length) throw new Error('vazio');
-      const cols = Object.keys(rows[0]), col = re => cols.find(c => re.test(c));
-      const cC = col(/cnpj/i), cA = col(/atendente/i), cD = col(/dedu/i), cP = col(/parceiro/i), cR = col(/raz[aã]o/i), cT = col(/contato|telefone/i);
+      const wb = await readBook(f), P = parcData();
+      // aceita a planilha de fechamento do relatório (aba ASSINADOS) ou uma lista simples com CNPJ e ATENDENTE
+      const has = sh => { const r = XLSX.utils.sheet_to_json(wb.Sheets[sh], { defval: null, raw: true }); const c = Object.keys(r[0] || {}); return c.some(x => /cnpj/i.test(x)) && c.some(x => /atendente/i.test(x)) ? r : null; };
+      const shN = ['ASSINADOS', ...wb.SheetNames].find(n => wb.Sheets[n] && has(n)); if (!shN) { msg.textContent = 'Não achei uma aba com as colunas CNPJ Integrador e ATENDENTE.'; return; }
+      const rows = has(shN), cols = Object.keys(rows[0]), col = re => cols.find(c => re.test(c));
+      const cC = col(/cnpj integrador/i) || col(/cnpj/i), cA = col(/atendente/i), cD = col(/dedu/i), cP = col(/parceiro/i), cR = col(/raz[aã]o/i), cT = col(/contato|telefone/i);
       if (!cC || !cA) { msg.textContent = 'A planilha precisa das colunas CNPJ Integrador e ATENDENTE.'; return; }
       const alvo = P.nomeA.toUpperCase(), l = {};
-      for (const r of rows) { if (cD && cln(r[cD]) && cln(r[cD]).toUpperCase() !== alvo) continue; const k = ck(r[cC]); if (!k) continue;
+      for (const r of rows) { if (l[ck(r[cC])]) continue; if (cD && cln(r[cD]) && cln(r[cD]).toUpperCase() !== alvo) continue; const k = ck(r[cC]); if (!k) continue;
         l[k] = { a: cln(r[cA]).toUpperCase() || 'SEM ATENDENTE', p: cP ? cln(r[cP]) : '', r: cR ? cln(r[cR]) : '', c: cT ? cln(r[cT]) : '' }; }
       if (!Object.keys(l).length) { msg.textContent = `Nenhum integrador de ${P.nomeA} encontrado nessa planilha.`; return; }
-      keep(P.keyA, l, `importado de ${f.name}`);
+      keep(P.keyA, l, `importado de ${f.name}${shN !== wb.SheetNames[0] || wb.SheetNames.length > 1 ? ` (aba ${shN})` : ''}`);
     } catch (err) { msg.textContent = 'Não consegui ler essa planilha.'; }
   });
 }
