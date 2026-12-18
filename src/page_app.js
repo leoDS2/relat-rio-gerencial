@@ -16,7 +16,7 @@ let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } c
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 store.months ||= {};
 
-let props = null, vends = null, lastBlob = null, lastName = '';
+let props = null, vends = null, integs = null, integName = '', lastBlob = null, lastName = '';
 
 function monthCfg(m) {
   if (!store.months[m]) {
@@ -64,6 +64,10 @@ async function onFile(n, file) {
         props = rows; setStatus(n, 'done', `${file.name} · ${int(rows.length)} propostas`);
         const g = RG.guessMonth(rows); if (g && g !== curMonth()) { $('mes').value = g; onMonth(); }
       }
+    } else if (n === 3) {
+      if (!rows.length || !('CNPJ' in rows[0]) || !('Contrato' in rows[0])) { integs = null; setStatus(n, 'err', 'Esperava as colunas CNPJ e Contrato (base de integradores).'); }
+      else { integs = rows; integName = file.name; setStatus(n, 'done', `${file.name} · ${int(rows.length)} integradores`); if (lastD) renderV4(); }
+      return;
     } else {
       if (!rows.length || !('CNPJ' in rows[0]) || !('Gerente' in rows[0])) { vends = null; setStatus(n, 'err', 'Esperava as colunas CNPJ, Vendedor, Gerente e Atendente.'); }
       else { vends = rows; setStatus(n, 'done', `${file.name} · ${int(rows.length)} CNPJs`); }
@@ -114,8 +118,8 @@ function showResult(d, cfg) {
   lastD = d; lastCfg = cfg; lastRef = ref;
   lastV1 = { pag, meta, ating, ritmo, refTxt, pendN, pendV, L };
   $('res').innerHTML = `
-    <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button><button role="tab" id="tb3" aria-selected="false">Desenvolvimento diário</button></div>
-    <div id="v2" hidden></div><div id="v3" hidden></div><div id="v1">
+    <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button><button role="tab" id="tb3" aria-selected="false">Desenvolvimento diário</button><button role="tab" id="tb4" aria-selected="false">Contratos de parceria</button></div>
+    <div id="v2" hidden></div><div id="v3" hidden></div><div id="v4" hidden></div><div id="v1">
     <div class="hero">${gauge(ating, ritmo)}
       <div><h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
       <p class="hint">${ritmo != null ? `Ritmo esperado até ${esc(refTxt)}: ${Math.round(ritmo * 100)}% da meta (${int(Math.round(meta * ritmo))} pagamentos). ${ating >= ritmo ? `<b class="up">Acima do ritmo em ${int(Math.round(pag - meta * ritmo))} pagamentos.</b>` : `<b class="down">Faltam ${int(Math.round(meta * ritmo - pag))} pagamentos para alcançar o ritmo.</b>`} ` : ''}Faltam ${int(Math.max(0, Math.round(meta - pag)))} pagamentos para bater a meta do mês.</p></div></div>
@@ -139,9 +143,9 @@ function showResult(d, cfg) {
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
-  const tab = n => { for (const i of [1, 2, 3]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
-  for (const i of [1, 2, 3]) $('tb' + i).addEventListener('click', () => tab(i));
-  bindED(); renderED(); bindV2(); renderV2(); bindV3(); renderV3(); tab([2, 3].includes(store.tab) ? store.tab : 1);
+  const tab = n => { for (const i of [1, 2, 3, 4]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
+  for (const i of [1, 2, 3, 4]) $('tb' + i).addEventListener('click', () => tab(i));
+  bindED(); renderED(); bindV2(); renderV2(); bindV3(); renderV3(); bindV4(); renderV4(); tab([2, 3, 4].includes(store.tab) ? store.tab : 1);
   $('res').hidden = false; $('pdf').disabled = false;
   const rk = new Map();
   for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
@@ -395,7 +399,7 @@ function bindV2() {
 }
 
 // eventos
-for (const n of [1, 2]) {
+for (const n of [1, 2, 3]) {
   const inp = $('f' + n), d = $('d' + n);
   inp.addEventListener('change', () => onFile(n, inp.files[0]));
   d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
@@ -494,6 +498,106 @@ function bindV3() {
   });
 }
 
+
+// ===== Janela 4: contratos de parceria (M-2) =====
+const ck = v => { const x = String(v ?? '').replace(/\D/g, ''); return x ? x.padStart(14, '0') : ''; };
+const cln = v => { const x = String(v ?? '').trim(); return !x || /^#N\/?A/i.test(x) ? '' : x; };
+function parcData() {
+  const cfg = lastCfg, [y, mo] = cfg.month.split('-').map(Number), pv = mo === 1 ? [y - 1, 12] : [y, mo - 1];
+  const mA = pv[0] * 100 + pv[1], mB = y * 100 + mo, F = fatCfg(cfg.month, lastD);
+  const vmap = new Map(); for (const r of vends) { const k = ck(r.CNPJ); if (k && !vmap.has(k)) vmap.set(k, r); }
+  const imap = new Map(); for (const r of integs) { const k = ck(r.CNPJ); if (k && !imap.has(k)) imap.set(k, r); }
+  // integrador entra no mês da primeira assinatura (M-1 tem prioridade sobre M)
+  const pop = new Map();
+  for (const r of props) {
+    if (/rescindido/i.test(String(r['Stage | Status'] ?? ''))) continue;
+    const d = RG.toDate(r['Data de assinatura do contrato']); if (!d) continue;
+    const m = d.getUTCFullYear() * 100 + d.getUTCMonth() + 1; if (m !== mA && m !== mB) continue;
+    const k = ck(r['CNPJ Integrador']); if (!k) continue;
+    const o = pop.get(k); if (!o || m < o.m) pop.set(k, { m, parc: cln(r['Parceiro']), nome: cln(r['Integrador']) });
+  }
+  const rows = [...pop].map(([k, o]) => {
+    const v = vmap.get(k) || {}, i = imap.get(k), ger = cln(v.Gerente).toUpperCase();
+    const atd = cln(v.Atendente).toUpperCase() || F.carteira[ger] || 'SEM ATENDENTE';
+    return { k, razao: cln(i?.['Razão social']) || o.nome, mes: o.m === mA ? 'A' : 'B', ok: !!i && /^assinado$/i.test(String(i.Contrato ?? '').trim()), found: !!i,
+      contato: cln(i?.Telefone), parc: o.parc, atd, ger, vend: cln(v.Vendedor).toUpperCase() };
+  });
+  const atds = [...new Set(rows.map(r => r.atd))].sort((a, b) => a === 'SEM ATENDENTE' ? 1 : b === 'SEM ATENDENTE' ? -1 : a.localeCompare(b, 'pt-BR'));
+  const dedu = new Date(Date.UTC(pv[0], pv[1] + 1, 1));
+  return { rows, atds, nomeA: MESES[pv[1] - 1], nomeB: MESES[mo - 1], dedA: `${MESES[dedu.getUTCMonth()]}/${dedu.getUTCFullYear()}` };
+}
+const baseDate = () => { const m = integName.match(/(\d{4})-(\d{2})-(\d{2})T/); const t = new Date(); return m ? `${m[1]}-${m[2]}-${m[3]}` : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+function renderV4() {
+  const box = $('v4'); if (!box || !lastD) return;
+  if (!integs) { box.innerHTML = `<div class="ddh"><h2>Contratos de parceria</h2><p class="hint">Envie a <b>base de integradores</b> (todos_os_dados_de_integradores_….xlsx) no campo 3, no topo da página. A janela é montada na hora, sem precisar gerar o relatório de novo.</p></div>`; return; }
+  const P = parcData(), dt = baseDate(), dtTxt = dt.split('-').reverse().join('/');
+  // fotografia do dia para calcular "assinados no dia"
+  store.parcSnap = store.parcSnap || {};
+  store.parcSnap[dt] = P.rows.filter(r => r.ok).map(r => r.k);
+  const ks = Object.keys(store.parcSnap).sort(); while (ks.length > 10) delete store.parcSnap[ks.shift()]; save();
+  const prevD = Object.keys(store.parcSnap).filter(x => x < dt).sort().pop(), prev = prevD ? new Set(store.parcSnap[prevD]) : null;
+  const cnt = (mes, atd, f) => P.rows.filter(r => r.mes === mes && (!atd || r.atd === atd) && f(r)).length;
+  const A = r => r.ok, N = r => !r.ok, novo = r => r.ok && prev && !prev.has(r.k), all = () => true;
+  const pc = (a, b) => b ? `${Math.round(a / b * 100)}%` : '-';
+  const head = (mes, lbl) => `<table class="ddt pc"><thead><tr class="tt"><th colspan="${P.atds.length + 2}">${lbl}<span class="ini">base de ${dtTxt}</span></th></tr>
+      <tr><th>Status</th>${P.atds.map(a => `<th>${esc(a)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+      <tr><td>Assinados</td>${P.atds.map(a => `<td class="ok">${int(cnt(mes, a, A))}</td>`).join('')}<td class="ok">${int(cnt(mes, null, A))}</td></tr>
+      <tr><td>Não assinados</td>${P.atds.map(a => `<td class="lo">${int(cnt(mes, a, N))}</td>`).join('')}<td class="lo">${int(cnt(mes, null, N))}</td></tr>
+      <tr><td>Ass. no dia</td>${P.atds.map(a => `<td>${prev ? int(cnt(mes, a, novo)) : '-'}</td>`).join('')}<td class="hl">${prev ? int(cnt(mes, null, novo)) : '-'}</td></tr></tbody>
+      <tfoot><tr><td class="lb">% assinado</td>${P.atds.map(a => `<td>${pc(cnt(mes, a, A), cnt(mes, a, all))}</td>`).join('')}<td class="hl">${pc(cnt(mes, null, A), cnt(mes, null, all))}</td></tr></tfoot></table>`;
+  const mesT = (mes, nome, cls) => { const T = cnt(mes, null, all);
+    return `<table class="pcm ${cls}"><thead><tr><th>${esc(nome)}</th><th>Cont. parc.</th><th>%</th></tr></thead><tbody>${P.atds.map(a => { const t = cnt(mes, a, all), s = cnt(mes, a, A);
+      return `<tr class="at"><td>${esc(a)}</td><td>${int(t)}</td><td>-</td></tr><tr><td>Assinados</td><td>${int(s)}</td><td class="ok">${pc(s, t)}</td></tr><tr><td>Não assinados</td><td>${int(t - s)}</td><td class="lo">${pc(t - s, t)}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr class="tg"><td>Total geral</td><td>${int(T)}</td><td>-</td></tr><tr><td>Assinados</td><td>${int(cnt(mes, null, A))}</td><td class="ok">${pc(cnt(mes, null, A), T)}</td></tr><tr><td>Não assinados</td><td>${int(cnt(mes, null, N))}</td><td class="lo">${pc(cnt(mes, null, N), T)}</td></tr></tfoot></table>`; };
+  const nf = P.rows.filter(r => !r.found).length;
+  box.innerHTML = `<div class="ddh"><h2>Contratos de parceria</h2>
+      <p class="hint">Integradores que assinaram propostas em ${esc(P.nomeA)} ou ${esc(P.nomeB)}. Cada integrador conta só no mês da primeira assinatura: quem assinou em ${esc(P.nomeA)} fica em ${esc(P.nomeA)}, mesmo que volte a assinar em ${esc(P.nomeB)}. Os contratos de ${esc(P.nomeA)} entram na dedução de ${esc(P.dedA)} (M-2). "Enviado" e "Não enviado" contam como Não assinado.</p></div>
+    <section class="top">${head('A', `Desenvolvimento contrato de parceria · ${esc(P.nomeA)}`)}
+      <p class="hint">Ass. no dia = integradores que passaram para Assinado desde a base anterior${prevD ? ` (${prevD.split('-').reverse().join('/')})` : '. Ainda não há base anterior salva neste navegador; o número aparece a partir da próxima base'}.</p></section>
+    <section class="top pcg">${mesT('A', P.nomeA, 'a')}${mesT('B', P.nomeB, 'b')}</section>
+    ${nf ? `<p class="warn">${int(nf)} integrador(es) não foram encontrados na base de integradores e contam como Não assinado.</p>` : ''}
+    <section class="top"><div class="toph"><h2>Relação para os atendentes</h2></div>
+      <div class="pcr"><label>Atendente<select id="pcAt"><option value="">Todos (uma aba por atendente)</option>${P.atds.map(a => `<option>${esc(a)}</option>`).join('')}</select></label>
+      <label>Mês<select id="pcMes"><option value="">${esc(P.nomeA)} e ${esc(P.nomeB)}</option><option value="A">${esc(P.nomeA)}</option><option value="B">${esc(P.nomeB)}</option></select></label>
+      <button class="pri" id="pcDl">Baixar relação (.xlsx)</button><span class="hint" id="pcMsg"></span></div>
+      <p class="hint">Planilha com CNPJ, razão social, mês de dedução, status do contrato, contato, parceiro, atendente, gerente e vendedor. Os não assinados vêm primeiro.</p></section>`;
+}
+async function parcXlsx() {
+  const P = parcData(), at = $('pcAt').value, mes = $('pcMes').value, msg = $('pcMsg');
+  const wb = new ExcelJS.Workbook(), dt = baseDate().split('-').reverse().join('-');
+  const cols = [['CNPJ Integrador', 18], ['RAZÃO SOCIAL', 46], ['DEDUÇÃO', 13], ['CONT PARCERIA', 16], ['CONTATO', 18], ['Parceiro', 22], ['ATENDENTE', 14], ['GERENTE', 28], ['VENDEDOR', 30]];
+  const brd = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: brd, left: brd, bottom: brd, right: brd };
+  const sheet = (nome, rows) => {
+    const ws = wb.addWorksheet(nome.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = cols.map(([h, w]) => ({ header: h, width: w }));
+    rows.sort((a, b) => (a.mes > b.mes ? 1 : a.mes < b.mes ? -1 : 0) || (a.ok - b.ok) || a.razao.localeCompare(b.razao, 'pt-BR'));
+    for (const r of rows) ws.addRow([Number(r.k), r.razao || 'Não informado', (r.mes === 'A' ? P.nomeA : P.nomeB).toUpperCase(), r.ok ? 'Assinado' : 'Não Assinado', r.contato, r.parc, r.atd, r.ger, r.vend]);
+    ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FF000000' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF93C47D' } }; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = B; });
+    ws.getRow(1).height = 20;
+    ws.eachRow((row, i) => { if (i === 1) return; row.eachCell({ includeEmpty: true }, (c, j) => { c.border = B; c.alignment = { horizontal: j === 1 ? 'left' : 'center' }; });
+      const s = row.getCell(4); s.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: s.value === 'Assinado' ? 'FFC6EFCE' : 'FFFCE4D6' } }; s.font = { color: { argb: s.value === 'Assinado' ? 'FF006100' : 'FF9C3A00' }, bold: true }; });
+    ws.getColumn(1).numFmt = '0';
+    ws.autoFilter = { from: 'A1', to: { row: 1, column: cols.length } };
+  };
+  const base = P.rows.filter(r => !mes || r.mes === mes);
+  const lista = at ? [at] : P.atds;
+  if (!at) { // resumo
+    const ws = wb.addWorksheet('RESUMO'); ws.columns = [{ width: 18 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 12 }];
+    ws.addRow([`Contratos de parceria · base de ${dt}`]).font = { bold: true, size: 13 };
+    for (const [m, nome] of [['A', P.nomeA], ['B', P.nomeB]]) { if (mes && mes !== m) continue;
+      ws.addRow([]); const h = ws.addRow([nome.toUpperCase(), 'Total', 'Assinados', 'Não assinados', '% assinado']);
+      h.eachCell(c => { c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF93C47D' } }; c.border = B; });
+      for (const a of [...P.atds, 'TOTAL']) { const rs = P.rows.filter(r => r.mes === m && (a === 'TOTAL' || r.atd === a)), s = rs.filter(r => r.ok).length;
+        const row = ws.addRow([a, rs.length, s, rs.length - s, rs.length ? s / rs.length : 0]); row.getCell(5).numFmt = '0%'; row.eachCell(c => { c.border = B; }); if (a === 'TOTAL') row.font = { bold: true }; } }
+  }
+  for (const a of lista) sheet(a, base.filter(r => r.atd === a));
+  const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const name = `Contratos de parceria${at ? ' - ' + at : ''}${mes ? ' - ' + (mes === 'A' ? P.nomeA : P.nomeB) : ''} (${dt}).xlsx`;
+  let dl = null; try { dl = await window.claude?.use?.('downloads'); } catch (e) {}
+  if (dl) { try { await dl.save({ filename: name, data: blob }); msg.textContent = 'Planilha salva.'; } catch (e) { msg.textContent = e?.code === 'declined' ? 'Download cancelado.' : 'Não foi possível baixar aqui.'; } return; }
+  const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = name; document.body.appendChild(a2); a2.click(); a2.remove(); msg.textContent = 'Download iniciado.';
+}
+function bindV4() { $('v4').addEventListener('click', e => { if (e.target.id === 'pcDl') parcXlsx().catch(err => { $('pcMsg').textContent = 'Erro ao gerar: ' + err.message; }); }); }
 
 // ===== Entrega diária: assinaturas do dia por gerente x meta diária =====
 let ed = { m: null, dia: null };
