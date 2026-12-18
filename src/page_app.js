@@ -469,9 +469,9 @@ function renderV3() {
     <div class="ddh"><h2>${String(dia).padStart(2, '0')}/${String(mo).padStart(2, '0')}: ${int(feito)} de ${int(tot)} assinaturas do dia</h2>
       <p class="hint">${falta ? `Faltam <b>${int(falta)}</b> para a meta do dia.` : '<b class="up">Meta do dia batida.</b>'} Base atualizada até ${ref ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(ref.getUTCMonth() + 1).padStart(2, '0')} às ${String(ref.getUTCHours()).padStart(2, '0')}:${String(ref.getUTCMinutes()).padStart(2, '0')}` : '—'}.</p></div>
     <section class="top"><div class="scroll"><table class="ddt">
-      <thead><tr class="tt"><th colspan="6">Desenvolvimento diário · ${dateIn('ddDia')}</th></tr>
+      <thead><tr class="tt"><th colspan="6">Desenvolvimento diário · ${dateIn('ddDia')}<span class="ini">Início do dia <b>${int(inicio)}</b></span></th></tr>
       <tr><th colspan="2">Hora</th><th>Meta</th><th>Ppta P/H</th><th>Ass P/H</th><th>Atingido</th></tr></thead>
-      <tbody><tr class="ini"><td colspan="4">Início do dia</td><td></td><td>${int(inicio)}</td></tr>${rows1}</tbody>
+      <tbody>${rows1}</tbody>
       <tfoot><tr><td colspan="2"></td><td class="lb">Total dia</td><td><input type="number" id="ddTot" min="0" step="1" value="${tot}" aria-label="Meta de assinaturas do dia"></td><td class="lb">Faltam</td><td class="${falta ? 'lo' : 'ok'}">${int(falta)}</td></tr></tfoot></table></div>
       <p class="hint">Início do dia = assinaturas do mês até o dia anterior. Ppta P/H divide o total do dia conforme o peso de cada hora nos dias úteis anteriores do mês. Assinaturas antes das 10h entram na 1ª hora e depois das 17h, na última. Atingido fica verde quando alcança a meta da hora.</p></section>
     <section class="top"><div class="scroll"><table class="ddt">
