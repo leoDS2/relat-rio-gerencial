@@ -184,6 +184,11 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .pcm tfoot td{font-weight:700;border-top:2px solid var(--navy)}.pcm tfoot tr.tg td{background:#e8eef8;color:var(--navy)}
 .pcr{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.pcr select{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;min-height:44px;background:#fff}
 .ddt.pc tbody td:nth-child(2){font-style:normal}
+
+.fz{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border:1px solid #f3c58b;background:#fff7ec;border-radius:10px;padding:14px 16px;margin:6px 0 18px}
+.fz.on{border-color:#b9e2c7;background:#f0faf4}.fz>b{color:var(--navy)}.fz>.hint{flex:1 1 420px;margin:0}
+.fzf{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--accbg);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.fzf input{position:absolute;inset:0;opacity:0;cursor:pointer}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

@@ -184,6 +184,11 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 .pcm tfoot td{font-weight:700;border-top:2px solid var(--navy)}.pcm tfoot tr.tg td{background:#e8eef8;color:var(--navy)}
 .pcr{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.pcr select{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;min-height:44px;background:#fff}
 .ddt.pc tbody td:nth-child(2){font-style:normal}
+
+.fz{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border:1px solid #f3c58b;background:#fff7ec;border-radius:10px;padding:14px 16px;margin:6px 0 18px}
+.fz.on{border-color:#b9e2c7;background:#f0faf4}.fz>b{color:var(--navy)}.fz>.hint{flex:1 1 420px;margin:0}
+.fzf{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--accbg);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.fzf input{position:absolute;inset:0;opacity:0;cursor:pointer}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1090,15 +1095,18 @@ function parcData() {
     const k = ck(r['CNPJ Integrador']); if (!k) continue;
     const o = pop.get(k); if (!o || m < o.m) pop.set(k, { m, parc: cln(r['Parceiro']), nome: cln(r['Integrador']) });
   }
+  // fechamento congelado do mês anterior: a lista e os atendentes ficam como foram fechados
+  const keyA = `${pv[0]}-${String(pv[1]).padStart(2, '0')}`, fz = store.parcFrozen?.[keyA];
+  if (fz) { for (const [k, o] of [...pop]) if (o.m === mA || fz.l[k]) pop.delete(k); for (const k in fz.l) pop.set(k, { m: mA, parc: fz.l[k].p || '', nome: fz.l[k].r || '', fa: fz.l[k].a, fc: fz.l[k].c }); }
   const rows = [...pop].map(([k, o]) => {
     const v = vmap.get(k) || {}, i = imap.get(k), ger = cln(v.Gerente).toUpperCase();
-    const atd = cln(v.Atendente).toUpperCase() || F.carteira[ger] || 'SEM ATENDENTE';
+    const atd = o.fa || cln(v.Atendente).toUpperCase() || F.carteira[ger] || 'SEM ATENDENTE';
     return { k, razao: cln(i?.['Razão social']) || o.nome, mes: o.m === mA ? 'A' : 'B', ok: !!i && /^assinado$/i.test(String(i.Contrato ?? '').trim()), found: !!i,
-      contato: cln(i?.Telefone), parc: o.parc, atd, ger, vend: cln(v.Vendedor).toUpperCase() };
+      contato: cln(i?.Telefone) || o.fc || '', parc: o.parc, atd, ger, vend: cln(v.Vendedor).toUpperCase() };
   });
   const atds = [...new Set(rows.map(r => r.atd))].sort((a, b) => a === 'SEM ATENDENTE' ? 1 : b === 'SEM ATENDENTE' ? -1 : a.localeCompare(b, 'pt-BR'));
   const dedu = new Date(Date.UTC(pv[0], pv[1] + 1, 1));
-  return { rows, atds, nomeA: MESES[pv[1] - 1], nomeB: MESES[mo - 1], dedA: `${MESES[dedu.getUTCMonth()]}/${dedu.getUTCFullYear()}` };
+  return { rows, atds, keyA, fz, nomeA: MESES[pv[1] - 1], nomeB: MESES[mo - 1], dedA: `${MESES[dedu.getUTCMonth()]}/${dedu.getUTCFullYear()}` };
 }
 const baseDate = () => { const m = integName.match(/(\d{4})-(\d{2})-(\d{2})T/); const t = new Date(); return m ? `${m[1]}-${m[2]}-${m[3]}` : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 function renderV4() {
@@ -1126,6 +1134,9 @@ function renderV4() {
   const nf = P.rows.filter(r => !r.found).length;
   box.innerHTML = `<div class="ddh"><h2>Contratos de parceria</h2>
       <p class="hint">Integradores que assinaram propostas em ${esc(P.nomeA)} ou ${esc(P.nomeB)}. Cada integrador conta só no mês da primeira assinatura: quem assinou em ${esc(P.nomeA)} fica em ${esc(P.nomeA)}, mesmo que volte a assinar em ${esc(P.nomeB)}. Os contratos de ${esc(P.nomeA)} entram na dedução de ${esc(P.dedA)} (M-2). "Enviado" e "Não enviado" contam como Não assinado.</p></div>
+    <div class="fz ${P.fz ? 'on' : ''}">${P.fz ? `<b>Fechamento de ${esc(P.nomeA)} congelado</b><span class="hint">${int(Object.keys(P.fz.l).length)} integradores · ${esc(P.fz.o)} em ${esc(P.fz.d)}. Os atendentes e a lista de ${esc(P.nomeA)} não mudam mais; só o status do contrato é atualizado pela base de integradores.</span><button id="fzDel">Desfazer congelamento</button>`
+      : `<b>${esc(P.nomeA)} ainda não está congelado</b><span class="hint">Hoje a lista e os atendentes de ${esc(P.nomeA)} seguem a base atual. Para usar o fechamento, importe a sua planilha de fechamento (colunas CNPJ Integrador e ATENDENTE; DEDUÇÃO e Parceiro são opcionais) ou congele com a carteira atual.</span>
+        <label class="fzf">Importar fechamento (.xlsx)<input type="file" id="fzFile" accept=".xlsx,.xls,.csv"></label><button id="fzNow">Congelar com a carteira atual</button>`}<span class="hint" id="fzMsg"></span></div>
     <section class="top">${head('A', `Desenvolvimento contrato de parceria · ${esc(P.nomeA)}`)}
       <p class="hint">Ass. no dia = integradores que passaram para Assinado desde a base anterior${prevD ? ` (${prevD.split('-').reverse().join('/')})` : '. Ainda não há base anterior salva neste navegador; o número aparece a partir da próxima base'}.</p></section>
     <section class="top pcg">${mesT('A', P.nomeA, 'a')}${mesT('B', P.nomeB, 'b')}</section>
@@ -1171,7 +1182,31 @@ async function parcXlsx() {
   if (dl) { try { await dl.save({ filename: name, data: blob }); msg.textContent = 'Planilha salva.'; } catch (e) { msg.textContent = e?.code === 'declined' ? 'Download cancelado.' : 'Não foi possível baixar aqui.'; } return; }
   const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = name; document.body.appendChild(a2); a2.click(); a2.remove(); msg.textContent = 'Download iniciado.';
 }
-function bindV4() { $('v4').addEventListener('click', e => { if (e.target.id === 'pcDl') parcXlsx().catch(err => { $('pcMsg').textContent = 'Erro ao gerar: ' + err.message; }); }); }
+function bindV4() {
+  const v4 = $('v4'), hoje = () => new Date().toLocaleDateString('pt-BR');
+  const keep = (key, l, o) => { store.parcFrozen = store.parcFrozen || {}; store.parcFrozen[key] = { l, o, d: hoje() }; save(); renderV4(); };
+  v4.addEventListener('click', e => {
+    const id = e.target.id;
+    if (id === 'pcDl') parcXlsx().catch(err => { $('pcMsg').textContent = 'Erro ao gerar: ' + err.message; });
+    else if (id === 'fzNow') { const P = parcData(), l = {}; for (const r of P.rows) if (r.mes === 'A') l[r.k] = { a: r.atd, p: r.parc, r: r.razao, c: r.contato }; keep(P.keyA, l, 'congelado com a carteira da época'); }
+    else if (id === 'fzDel') { const P = parcData(); delete store.parcFrozen[P.keyA]; save(); renderV4(); }
+  });
+  v4.addEventListener('change', async e => {
+    if (e.target.id !== 'fzFile') return;
+    const f = e.target.files[0], msg = $('fzMsg'); if (!f) return; msg.textContent = 'Lendo…';
+    try {
+      const rows = await readFile(f), P = parcData(); if (!rows.length) throw new Error('vazio');
+      const cols = Object.keys(rows[0]), col = re => cols.find(c => re.test(c));
+      const cC = col(/cnpj/i), cA = col(/atendente/i), cD = col(/dedu/i), cP = col(/parceiro/i), cR = col(/raz[aã]o/i), cT = col(/contato|telefone/i);
+      if (!cC || !cA) { msg.textContent = 'A planilha precisa das colunas CNPJ Integrador e ATENDENTE.'; return; }
+      const alvo = P.nomeA.toUpperCase(), l = {};
+      for (const r of rows) { if (cD && cln(r[cD]) && cln(r[cD]).toUpperCase() !== alvo) continue; const k = ck(r[cC]); if (!k) continue;
+        l[k] = { a: cln(r[cA]).toUpperCase() || 'SEM ATENDENTE', p: cP ? cln(r[cP]) : '', r: cR ? cln(r[cR]) : '', c: cT ? cln(r[cT]) : '' }; }
+      if (!Object.keys(l).length) { msg.textContent = `Nenhum integrador de ${P.nomeA} encontrado nessa planilha.`; return; }
+      keep(P.keyA, l, `importado de ${f.name}`);
+    } catch (err) { msg.textContent = 'Não consegui ler essa planilha.'; }
+  });
+}
 
 // ===== Entrega diária: assinaturas do dia por gerente x meta diária =====
 let ed = { m: null, dia: null };
