@@ -119,7 +119,7 @@ const RG = (() => {
 
     const warnings = [];
     if (novos.length) warnings.push(`Gerente(s) novo(s) sem meta cadastrada: ${novos.join(', ')}. Cadastre a meta em "Metas do mês".`);
-    if (semVinc.size) warnings.push(`${semVinc.size} CNPJ(s) de integrador sem gerente na base de vendedores: ${[...semVinc.values()].slice(0, 12).join(', ')}${semVinc.size > 12 ? '…' : ''}. Esses registros entram como "SEM VINCULO".`);
+    if (semVinc.size) warnings.push(`${semVinc.size} CNPJ(s) de integrador sem gerente na base de vendedores: ${[...semVinc.values()].slice(0, 12).map(v => String(v ?? '').replace(/[./\s]/g, '')).join(', ')}${semVinc.size > 12 ? '…' : ''}. Esses registros entram como "SEM VINCULO".`);
     const pctSum = cfg.gerentes.reduce((s, g) => s + g.pct, 0);
     if (Math.abs(pctSum - 1) > 0.005) warnings.push(`A soma da % de participação dos gerentes é ${(pctSum * 100).toFixed(1)}%, não 100%.`);
 
