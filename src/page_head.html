@@ -161,6 +161,16 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 #pdfr .ins h3{margin:0 0 6px;font-size:16px}#pdfr .ins h3.g{color:#2f8a64}#pdfr .ins h3.o{color:#c2410c}
 #pdfr .ins ul{margin:0;padding-left:18px}#pdfr .ins li{font-size:12.5px;line-height:1.45;margin:4px 0}
 #pdfr .ins>div:first-child li::marker{color:#45a27c}#pdfr .ins>div:last-child li::marker{color:#f59e0b}
+
+.edc{display:flex;gap:14px;flex-wrap:wrap}.edc label{flex-direction:row;align-items:center;gap:8px}.edc input[type=number]{width:90px}
+.edg{width:100%;height:auto;display:block;margin-top:6px;background:linear-gradient(#fbfcfe,#f1f5fa);border:1px solid var(--line);border-radius:10px}
+.edg .eg{stroke:#dde3ec;stroke-width:1}.edg .ea{stroke:#6b7280;stroke-width:2}
+.edg .el{fill:none;stroke-width:4;stroke-linejoin:round}.edg .el.m{stroke:var(--blu)}.edg .el.r{stroke:var(--grn)}
+.edg .ep circle{stroke:#fff;stroke-width:3}.edg .ep.m circle{fill:var(--blu)}.edg .ep.ok circle{fill:var(--grn)}.edg .ep.lo circle{fill:#f59e0b}
+.edg .ep text{fill:#fff;font:700 14px Inter,sans-serif}
+.edg .ex{fill:var(--navy);font:700 14px Inter,sans-serif;text-transform:uppercase}
+.lg{margin-left:10px;white-space:nowrap}.lg i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin:0 6px 0 10px}.lg i.m{background:var(--blu)}.lg i.r{background:var(--grn)}
+#pdfr .edg{width:1053px;height:347px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
