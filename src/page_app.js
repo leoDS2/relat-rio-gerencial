@@ -99,7 +99,7 @@ async function generate() {
 }
 
 function showResult(d, cfg) {
-  const L = d.linhas, T = f => L.reduce((a, g) => a + f(g), 0);
+  const L = [...d.linhas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), T = f => L.reduce((a, g) => a + f(g), 0);
   const meta = T(g => g.meta), pag = T(g => g.pag), fat = T(g => g.fatPag);
   const [y, mo] = cfg.month.split('-');
   const ating = meta ? pag / meta : 0;
@@ -418,12 +418,11 @@ onMonth();
 
 function engaj(L, tr, tm) {
   const rows = L.filter(g => g.metaVend || g.vendReal).map(g => ({ nome: g.nome, r: g.vendReal || 0, m: g.metaVend || 0 }))
-    .sort((a, b) => (b.m ? b.r / b.m : 0) - (a.m ? a.r / a.m : 0));
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const pc = x => x.m ? x.r / x.m : 0;
-  const max = Math.max(1, ...rows.map(pc), tm ? tr / tm : 0);
-  const line = (x, tot) => { const p = pc(x), w = Math.max(p / max * 100, 0.5), ok = p >= 1;
-    return `<tr${tot ? ' class="tot"' : ''}><td>${esc(x.nome)}</td><td class="en">${x.r} de ${x.m}</td><td class="eb"><div class="b3"><i class="${ok ? 'ok' : 'lo'}" style="width:${w.toFixed(1)}%"></i><s style="left:${(100 / max).toFixed(1)}%"></s></div></td><td class="p ${ok ? 'ok' : 'lo'}">${Math.round(p * 100)}%</td></tr>`; };
-  return `<section class="top eng"><div class="toph"><h2>Engajamento de vendedores por gerente</h2><span class="hint">Vendedores que assinaram no mês ÷ meta de vendedores. A linha tracejada marca 100%.</span></div>
+  const line = (x, tot) => { const p = pc(x), w = Math.min(100, p * 100), ok = p >= 1;
+    return `<tr${tot ? ' class="tot"' : ''}><td>${esc(x.nome)}</td><td class="en">${x.r} de ${x.m}</td><td class="eb"><div class="b2" title="${Math.round(p * 100)}% atingido${ok ? '' : `, faltam ${x.m - x.r}`}"><i style="width:${w.toFixed(1)}%"></i>${ok ? '' : `<u style="width:${(100 - w).toFixed(1)}%"></u>`}</div></td><td class="p ${ok ? 'ok' : 'lo'}">${Math.round(p * 100)}%</td></tr>`; };
+  return `<section class="top eng"><div class="toph"><h2>Engajamento de vendedores por gerente</h2><span class="hint">Vendedores que assinaram no mês ÷ meta de vendedores. Verde = atingido, laranja = o que falta para 100%.</span></div>
     <div class="scroll"><table class="eng3"><thead><tr><th>Gerente</th><th>Engajados</th><th>Engajamento</th><th>%</th></tr></thead>
     <tbody>${rows.map(x => line(x)).join('')}</tbody><tfoot>${line({ nome: 'Total geral', r: tr, m: tm }, 1)}</tfoot></table></div></section>`;
 }
