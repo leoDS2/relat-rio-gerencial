@@ -113,8 +113,8 @@ function showResult(d, cfg) {
   const bar = v => `<span class="meter"><i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i>${Math.round(v * 100)}%</span>`;
   lastD = d; lastCfg = cfg; lastRef = ref;
   $('res').innerHTML = `
-    <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button></div>
-    <div id="v2" hidden></div><div id="v1">
+    <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button><button role="tab" id="tb3" aria-selected="false">Desenvolvimento diário</button></div>
+    <div id="v2" hidden></div><div id="v3" hidden></div><div id="v1">
     <div class="hero">${gauge(ating, ritmo)}
       <div><h2>${esc(MESES[mo - 1])} de ${esc(y)}: ${int(pag)} pagamentos de ${int(Math.round(meta))} da meta (${Math.round(ating * 100)}%)</h2>
       <p class="hint">${ritmo != null ? `Ritmo esperado até ${esc(refTxt)}: ${Math.round(ritmo * 100)}% da meta (${int(Math.round(meta * ritmo))} pagamentos). ${ating >= ritmo ? `<b class="up">Acima do ritmo em ${int(Math.round(pag - meta * ritmo))} pagamentos.</b>` : `<b class="down">Faltam ${int(Math.round(meta * ritmo - pag))} pagamentos para alcançar o ritmo.</b>`} ` : ''}Faltam ${int(Math.max(0, Math.round(meta - pag)))} pagamentos para bater a meta do mês.</p></div></div>
@@ -137,9 +137,9 @@ function showResult(d, cfg) {
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
-  const tab = n => { $('v1').hidden = n !== 1; $('v2').hidden = n !== 2; $('tb1').setAttribute('aria-selected', n === 1); $('tb2').setAttribute('aria-selected', n === 2); store.tab = n; save(); };
-  $('tb1').addEventListener('click', () => tab(1)); $('tb2').addEventListener('click', () => tab(2));
-  bindV2(); renderV2(); tab(store.tab === 2 ? 2 : 1);
+  const tab = n => { for (const i of [1, 2, 3]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
+  for (const i of [1, 2, 3]) $('tb' + i).addEventListener('click', () => tab(i));
+  bindV2(); renderV2(); bindV3(); renderV3(); tab([2, 3].includes(store.tab) ? store.tab : 1);
   $('res').hidden = false;
   const rk = new Map();
   for (const p of d.pagamentos) { if (p.ger === d.SV) continue; const v = rk.get(p.vend) || { vend: p.vend, ger: p.ger, n: 0, s: 0, a: 0 }; v.n++; v.s += p.capex; rk.set(p.vend, v); }
@@ -427,4 +427,67 @@ function engaj(L, tr, tm) {
     <div class="scroll"><table class="eng3"><thead><tr><th>Gerente</th><th>Engajados</th><th>Engajamento</th><th>%</th></tr></thead>
     <tbody>${rows.map(x => line(x)).join('')}</tbody><tfoot>${line({ nome: 'Total geral', r: tr, m: tm }, 1)}</tfoot></table></div></section>`;
 }
+
+// ===== Janela 3: desenvolvimento diário (assinaturas por hora) =====
+let dd = { m: null, dia: null };
+const SLOTS1 = ['9 → 10', '10 → 11', '11 → 12', '12 → 13', '13 → 14', '14 → 15', '15 → 16', '16 → 17', '17 → 18'];
+const SLOTS2 = ['Início → 10', '10 → 11', '11 → 12', '12 → 13', '13 → 14', '14 → 15', '15 → 16', '16 → 17', '17 → 18', '18 → fim'];
+const slot1 = h => Math.min(8, Math.max(0, h - 9)); // antes das 10h entra na 1ª hora; depois das 17h, na última
+const slot2 = h => Math.min(9, Math.max(0, h - 9));
+function renderV3() {
+  const D = lastD, cfg = lastCfg; if (!D) return;
+  const [y, mo] = cfg.month.split('-').map(Number), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  let ref = lastRef; for (const a of D.assinados) if (!ref || a.ass > ref) ref = a.ass;
+  const refIn = ref && ref.getUTCFullYear() === y && ref.getUTCMonth() === mo - 1;
+  if (dd.m !== cfg.month) dd = { m: cfg.month, dia: refIn ? ref.getUTCDate() : dim };
+  const dia = dd.dia, key = `${cfg.month}-${String(dia).padStart(2, '0')}`;
+  store.ddTot = store.ddTot || {};
+  const tot = Math.max(0, +(store.ddTot[key] ?? store.ddTotLast ?? 60) || 0);
+  const doDia = D.assinados.filter(a => a.ass.getUTCDate() === dia);
+  const inicio = D.assinados.filter(a => a.ass.getUTCDate() < dia).length;
+  // peso de cada hora: como as assinaturas se distribuíram nos dias úteis anteriores do mês
+  const fer = feriadosNac(y), w = Array(9).fill(0);
+  for (const a of D.assinados) { const t = a.ass, wd = t.getUTCDay(); if (t.getUTCDate() < dia && wd > 0 && wd < 6 && !fer.has(isoD(t))) w[slot1(t.getUTCHours())]++; }
+  const wt = w.reduce((a, b) => a + b, 0), share = wt ? w.map(v => v / wt) : w.map(() => 1 / 9);
+  let cs = 0; const metaAc = share.map(v => { cs += v; return Math.round(tot * cs); });
+  const ppta = metaAc.map((v, i) => v - (i ? metaAc[i - 1] : 0));
+  const real = Array(9).fill(0); for (const a of doDia) real[slot1(a.ass.getUTCHours())]++;
+  // até onde a base já chegou
+  const refDia = refIn ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? 99 : 0);
+  const done = i => dia < refDia || (dia === refDia && (i === 0 || ref.getUTCHours() >= 9 + i));
+  let acc = inicio;
+  const rows1 = SLOTS1.map((h, i) => { acc += real[i]; const m = inicio + metaAc[i], ok = acc >= m, dn = done(i);
+    return `<tr${dn ? '' : ' class="fut"'}><td>${i + 1}º</td><td>${h}</td><td>${int(m)}</td><td>${ppta[i]}</td><td>${real[i]}</td><td class="at ${dn ? (ok ? 'ok' : 'lo') : ''}">${int(acc)}</td></tr>`; }).join('');
+  const feito = doDia.length, falta = Math.max(0, tot - feito);
+  const dateIn = id => `<input type="date" id="${id}" class="ddd" min="${cfg.month}-01" max="${cfg.month}-${dim}" value="${key}" aria-label="Dia">`;
+  // por atendente
+  const F = fatCfg(cfg.month, D), ats = F.atendentes.map(a => a.nome).filter(Boolean);
+  const grid = SLOTS2.map(() => ats.map(() => 0)), semAt = Array(10).fill(0);
+  for (const a of doDia) { const j = ats.indexOf(F.carteira[a.ger]), s2 = slot2(a.ass.getUTCHours()); if (j < 0) semAt[s2]++; else grid[s2][j]++; }
+  const nSem = semAt.reduce((a, b) => a + b, 0), colT = j => grid.reduce((a, r) => a + r[j], 0);
+  const med = r => ats.length ? r.reduce((a, b) => a + b, 0) / ats.length : 0, f1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  $('v3').innerHTML = `
+    <div class="ddh"><h2>${String(dia).padStart(2, '0')}/${String(mo).padStart(2, '0')}: ${int(feito)} de ${int(tot)} assinaturas do dia</h2>
+      <p class="hint">${falta ? `Faltam <b>${int(falta)}</b> para a meta do dia.` : '<b class="up">Meta do dia batida.</b>'} Base atualizada até ${ref ? `${String(ref.getUTCDate()).padStart(2, '0')}/${String(ref.getUTCMonth() + 1).padStart(2, '0')} às ${String(ref.getUTCHours()).padStart(2, '0')}:${String(ref.getUTCMinutes()).padStart(2, '0')}` : '—'}.</p></div>
+    <section class="top"><div class="scroll"><table class="ddt">
+      <thead><tr class="tt"><th colspan="6">Desenvolvimento diário · ${dateIn('ddDia')}</th></tr>
+      <tr><th colspan="2">Hora</th><th>Meta</th><th>Ppta P/H</th><th>Ass P/H</th><th>Atingido</th></tr></thead>
+      <tbody><tr class="ini"><td colspan="4">Início do dia</td><td></td><td>${int(inicio)}</td></tr>${rows1}</tbody>
+      <tfoot><tr><td colspan="2"></td><td class="lb">Total dia</td><td><input type="number" id="ddTot" min="0" step="1" value="${tot}" aria-label="Meta de assinaturas do dia"></td><td class="lb">Faltam</td><td class="${falta ? 'lo' : 'ok'}">${int(falta)}</td></tr></tfoot></table></div>
+      <p class="hint">Início do dia = assinaturas do mês até o dia anterior. Ppta P/H divide o total do dia conforme o peso de cada hora nos dias úteis anteriores do mês. Assinaturas antes das 10h entram na 1ª hora e depois das 17h, na última. Atingido fica verde quando alcança a meta da hora.</p></section>
+    <section class="top"><div class="scroll"><table class="ddt">
+      <thead><tr class="tt"><th colspan="${ats.length + 3}">Desenvolvimento por hora · ${dateIn('ddDia2')}</th></tr>
+      <tr><th colspan="2">Hora</th>${ats.map(a => `<th>${esc(a)}</th>`).join('')}<th>Média P/H</th></tr></thead>
+      <tbody>${SLOTS2.map((h, i) => `<tr><td>${i + 1}º</td><td>${h}</td>${grid[i].map(v => `<td>${v}</td>`).join('')}<td>${f1(med(grid[i]))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="2" class="lb">Total diário</td>${ats.map((a, j) => `<td>${int(colT(j))}</td>`).join('')}<td class="hl">${f1(med(ats.map((a, j) => colT(j))))}</td></tr></tfoot></table></div>
+      <p class="hint">Atendente pela carteira de gerentes da aba Faturamento e atendentes. Média P/H = assinaturas da hora ÷ ${ats.length} atendente(s).${nSem ? ` ${int(nSem)} assinatura(s) do dia não pertencem a nenhuma carteira e ficaram fora desta tabela.` : ''}</p></section>`;
+}
+function bindV3() {
+  $('v3').addEventListener('change', e => {
+    const t = e.target, cfg = lastCfg; if (!cfg) return;
+    if (t.classList.contains('ddd')) { if (!t.value.startsWith(cfg.month)) { t.value = `${cfg.month}-${String(dd.dia).padStart(2, '0')}`; return; } dd.dia = +t.value.slice(8, 10); renderV3(); }
+    else if (t.id === 'ddTot') { store.ddTot = store.ddTot || {}; store.ddTot[`${cfg.month}-${String(dd.dia).padStart(2, '0')}`] = store.ddTotLast = Math.max(0, Math.round(+t.value || 0)); save(); renderV3(); $('ddTot').focus(); }
+  });
+}
+
 }
