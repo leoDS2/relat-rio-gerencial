@@ -1122,8 +1122,8 @@ function renderV3() {
       <thead><tr class="tt"><th colspan="${ats.length + 3}">Desenvolvimento por hora · ${dateIn('ddDia2')}</th></tr>
       <tr><th colspan="2">Hora</th>${ats.map(a => `<th>${esc(a)}</th>`).join('')}<th>Média P/H</th></tr></thead>
       <tbody>${SLOTS2.map((h, i) => `<tr><td>${i + 1}º</td><td>${h}</td>${grid[i].map(v => `<td>${v}</td>`).join('')}<td>${f1(med(grid[i]))}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td colspan="2" class="lb">Total diário</td>${ats.map((a, j) => `<td>${int(colT(j))}</td>`).join('')}<td class="hl">${f1(med(ats.map((a, j) => colT(j))))}</td></tr></tfoot></table></div>
-      <p class="hint">Atendente pela carteira de gerentes da aba Faturamento e atendentes. Média P/H = assinaturas da hora ÷ ${ats.length} atendente(s).${nSem ? ` ${int(nSem)} assinatura(s) do dia não pertencem a nenhuma carteira e ficaram fora desta tabela.` : ''}</p></section>`;
+      <tfoot><tr><td colspan="2" class="lb">Total diário</td>${ats.map((a, j) => `<td>${int(colT(j))}</td>`).join('')}<td class="hl">${int(ats.reduce((t, a, j) => t + colT(j), 0))}</td></tr></tfoot></table></div>
+      <p class="hint">Atendente pela carteira de gerentes da aba Faturamento e atendentes. Média P/H = assinaturas da hora ÷ ${ats.length} atendente(s). Na linha Total diário, a última coluna soma o total de todos os atendentes.${nSem ? ` ${int(nSem)} assinatura(s) do dia não pertencem a nenhuma carteira e ficaram fora desta tabela.` : ''}</p></section>`;
 }
 function bindV3() {
   $('v3').addEventListener('change', e => {
