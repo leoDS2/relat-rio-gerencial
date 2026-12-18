@@ -135,7 +135,7 @@ const RG = (() => {
   const FONT = 'Aptos Narrow';
 
   function style(cell, o = {}) {
-    cell.font = { name: o.font || FONT, size: o.size || 11, bold: !!o.b };
+    cell.font = { name: o.font || FONT, size: o.size || 11, bold: !!o.b, ...(o.color ? { color: { argb: o.color } } : {}) };
     if (o.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } };
     cell.alignment = { horizontal: o.al || 'center', vertical: 'middle' };
     cell.border = box(o.border || thin);
@@ -187,12 +187,15 @@ const RG = (() => {
 
     // --- VENDEDOR
     ['VENDEDOR', 'ASSINADOS', 'PAGOS', 'FATURADO'].forEach((t, i) => put(wsV, wsV.getCell(1, i + 1).address, t, { b: true, fill: C.vendHdr, border: med }));
-    d.vendedores.forEach((v, i) => {
-      const r = i + 2;
-      put(wsV, `A${r}`, v.vend, { border: med });
-      put(wsV, `B${r}`, F(`COUNTIF(ASSINADOS!K:K,A${r})`, v.ass), { border: med });
-      put(wsV, `C${r}`, F(`COUNTIF(PAGAMENTOS!H:H,A${r})`, v.pag), { border: med });
-      put(wsV, `D${r}`, F(`SUMIFS(PAGAMENTOS!F:F,PAGAMENTOS!H:H,A${r})`, v.fat), { border: med, nf: RS });
+    // do menor para o maior: Faturado > Assinados > Pagos; os 10 maiores ficam em verde e negrito
+    const vOrd = [...d.vendedores].sort((a, b) => a.fat - b.fat || a.ass - b.ass || a.pag - b.pag || a.vend.localeCompare(b.vend));
+    const topV = new Set(vOrd.filter(v => v.fat > 0 || v.ass > 0 || v.pag > 0).slice(-10));
+    vOrd.forEach((v, i) => {
+      const r = i + 2, hi = topV.has(v), o = hi ? { border: med, b: true, color: 'FF0E6B2E', fill: 'FFD9F2D0' } : { border: med };
+      put(wsV, `A${r}`, v.vend, o);
+      put(wsV, `B${r}`, F(`COUNTIF(ASSINADOS!K:K,A${r})`, v.ass), o);
+      put(wsV, `C${r}`, F(`COUNTIF(PAGAMENTOS!H:H,A${r})`, v.pag), o);
+      put(wsV, `D${r}`, F(`SUMIFS(PAGAMENTOS!F:F,PAGAMENTOS!H:H,A${r})`, v.fat), { ...o, nf: RS });
     });
     { const r = d.vendedores.length + 2, e = r - 1;
       put(wsV, `A${r}`, 'Total Geral', { b: true, fill: C.vendHdr, border: med });
