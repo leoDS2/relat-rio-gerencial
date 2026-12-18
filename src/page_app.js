@@ -229,8 +229,7 @@ function duOverrides(m) { const c = monthCfg(m); if (!c.du) { c.du = { ...(PRESE
   if (!c.duV2) { if (m === '2026-12' && c.du['2026-12-31'] === false && Object.keys(c.du).length === 1) delete c.du['2026-12-31']; c.duV2 = 1; save(); } // dezembro/26 tem 22 dias úteis
   return c.du; }
 function isUtil(dt) {
-  const iso = isoD(dt), ov = duOverrides(iso.slice(0, 7));
-  if (iso in ov) return ov[iso];
+  const iso = isoD(dt);
   const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !feriadosNac(dt.getUTCFullYear()).has(iso);
 }
 function diasUteis(y, mo, ate) {
@@ -244,7 +243,7 @@ function calendario(y, mo) {
   for (let dd = 1; dd <= dim; dd++) {
     const dt = new Date(Date.UTC(y, mo - 1, dd)), iso = isoD(dt), u = isUtil(dt), w = dt.getUTCDay();
     const tag = nat.has(iso) ? 'feriado' : (w === 0 || w === 6) ? 'fim de semana' : '';
-    cells.push(`<button class="cd ${u ? 'u' : 'n'}" data-du="${iso}" aria-pressed="${u}" title="${tag || (u ? 'dia útil' : 'sem expediente')}">${dd}${tag ? `<small>${tag === 'feriado' ? 'fer.' : ''}</small>` : ''}</button>`);
+    cells.push(`<span class="cd ${u ? 'u' : 'n'}" title="${tag || 'dia útil'}">${dd}${tag === 'feriado' ? '<small>fer.</small>' : ''}</span>`);
   }
   return `<div class="cal">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<b>${x}</b>`).join('')}${cells.join('')}</div>`;
 }
@@ -262,17 +261,22 @@ function renderV2() {
   const d = { ...D0, assinados: D0.assinados.filter(p => inP(p.ass)), pagamentos: D0.pagamentos.filter(p => inP(p.pag)) };
   const refDay = inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? dim : 0);
   const duR = (a, b) => { let n = 0; for (let dd = a; dd <= b; dd++) if (isUtil(new Date(Date.UTC(y, mo - 1, dd)))) n++; return n; };
-  const duCal = duR(1, dim), man = +monthCfg(cfg.month).duManual || 0, duMes = man || duCal;
+  const duMes = duR(1, dim);
   const du = { tot: custom ? duR(de, ate) : duMes, pas: duR(de, Math.min(ate, refDay)) }; du.pas = Math.min(du.pas, du.tot); const frac = duMes ? du.tot / duMes : 1;
   const f2 = n => String(n).padStart(2, '0'), perTxt = `${f2(de)}/${f2(mo)} a ${f2(ate)}/${f2(mo)}`;
-  const rit = du.tot && du.pas < du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
+  const rit = du.tot && du.pas < du.tot ? du.pas / du.tot : null;
+  // projeção: não conta o dia de hoje (dia ainda em andamento)
+  const hj = new Date(), hojeBase = inMonth && ref.getUTCDate() === hj.getDate() && mo === hj.getMonth() + 1 && y === hj.getFullYear();
+  const pcut = Math.min(ate, hojeBase ? refDay - 1 : refDay), duP = pcut >= de ? duR(de, pcut) : 0;
+  const proj = v => duP ? v / duP * du.tot : v;
   const isDU = dt => !!dt && isUtil(dt);
   // valores só de dias úteis (base da projeção)
-  const fatDU = gs => fatOf(gs); // valores de fim de semana/feriado somam no último dia útil anterior
+  const okCut = dt => !!dt && dt.getUTCDate() <= pcut;
+  const fatDU = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger) && okCut(p.pag)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger) && okCut(p.ass)).reduce((a, p) => a + p.total, 0)); // até ontem
   const fatOf = gs => (base === 'pag' ? d.pagamentos.filter(p => gs(p.ger)).reduce((a, p) => a + p.capex, 0) : d.assinados.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0));
   const assOf = gs => d.assinados.filter(p => gs(p.ger)), pendOf = gs => d.pendencias.filter(p => gs(p.ger)).reduce((a, p) => a + p.total, 0);
   const all = () => true, fat = fatOf(all), ass = assOf(all), assV = ass.reduce((a, p) => a + p.total, 0), pend = pendOf(all);
-  const fdu = fatDU(all), meta = (+F.metaGeral || 0) * frac, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.length;
+  const fdu = fatDU(all), meta = (+F.metaGeral || 0) * frac, at = meta ? fat / meta : 0, pf = proj(fdu), assDU = ass.filter(p => okCut(p.ass)).length;
   const baseTxt = base === 'pag' ? 'dos pagamentos F1' : 'das assinaturas';
   const refTxt = `${f2(Math.max(de, Math.min(ate, refDay)))}/${f2(mo)}`;
   const atends = F.atendentes.filter(a => a.nome.trim());
@@ -294,19 +298,18 @@ function renderV2() {
       <label>De<input type="date" id="pde" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(de)}"></label>
       <label>Até<input type="date" id="pate" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(ate)}"></label>
       <button id="pall" ${custom ? '' : 'disabled'}>Mês inteiro</button>
-      <label>Dias úteis do mês<input type="number" id="pdu" min="1" max="31" step="1" value="${man || ''}" placeholder="${duCal}" style="width:120px"></label>
-      <span class="hint">${custom ? `Mostrando ${perTxt}: ${du.tot} dias úteis. As metas ficam proporcionais a esses dias (${Math.round(frac * 100)}% da meta do mês). Pendências mostram a situação atual.` : `Mês inteiro: ${duMes} dias úteis${man ? ` (definido por você; pelo calendário seriam ${duCal})` : ' pelo calendário. Para usar outro número, preencha o campo ao lado'}.`}</span></div>
+      <span class="hint">${custom ? `Mostrando ${perTxt}: ${du.tot} dias úteis. As metas ficam proporcionais a esses dias (${Math.round(frac * 100)}% da meta do mês). Pendências mostram a situação atual.` : `Mês inteiro: ${duMes} dias úteis (cálculo automático).`}</span></div>
     <div class="hero">${gauge(at, rit, 'da meta')}
       <div><h2>${custom ? `${perTxt} · ` : ''}${meta ? `Faturamento: ${brl(fat)} de ${brl(meta)} (${Math.round(at * 100)}%)` : `Faturamento: ${brl(fat)}`}</h2>
       <p class="hint">${meta ? '' : '<b class="down">Defina a meta de faturamento na configuração abaixo.</b> '}Faturado = valor ${baseTxt} ${custom ? 'do período' : 'do mês'}. ${rit != null && meta ? `Ritmo esperado até ${esc(refTxt)}, pelos dias úteis: ${Math.round(rit * 100)}% (${brl(meta * rit)}). ${at >= rit ? `<b class="up">Acima do ritmo em ${brl(fat - meta * rit)}.</b>` : `<b class="down">Faltam ${brl(meta * rit - fat)} para o ritmo.</b>`} ` : ''}Projeção ${custom ? 'para o período' : 'do mês'} (média por dia útil × ${du.tot} dias úteis): <b>${brl(pf)}</b>${meta ? ` (${Math.round(pf / meta * 100)}% da meta)` : ''}.</p></div></div>
     <div class="kpis">
       <div class="kpi"><span>Assinaturas ${custom ? 'no período' : 'no mês'}</span><strong>${int(ass.length)}</strong><em>${brl(assV)}</em></div>
       <div class="kpi"><span>Ticket médio</span><strong>${brl(ass.length ? assV / ass.length : 0)}</strong><em>por assinatura ${custom ? 'no período' : 'no mês'}${(() => { const pn = d.pendencias.length; return pn ? ` · pendências ${brl(pend / pn)}` : ''; })()}</em></div>
-      <div class="kpi"><span>Projeção de faturamento${custom ? ' no período' : ''}</span><strong>${brl(pf)}</strong><em>média de ${brl(du.pas ? fdu / du.pas : 0)} por dia útil × ${du.tot} dias úteis · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
+      <div class="kpi"><span>Projeção de faturamento${custom ? ' no período' : ''}</span><strong>${brl(pf)}</strong><em>média de ${brl(duP ? fdu / duP : 0)} por dia útil (${duP} dias úteis até ${f2(Math.max(pcut, 0))}/${f2(mo)}) × ${du.tot} · ${int(Math.round(proj(assDU)))} assinaturas</em></div>
       <div class="kpi"><span>Dias úteis</span><strong>${du.pas} de ${du.tot}</strong><em>faltam ${du.tot - du.pas} dias úteis</em></div>
       <div class="kpi"><span>Valor em pendências</span><strong>${brl(pend)}</strong><em>${meta ? `faturado + pendências = ${Math.round((fat + pend) / meta * 100)}% da meta` : `${int(d.pendencias.length)} propostas`}</em></div>
     </div>
-    ${dailyTable(d, y, mo, isDU, du, inMonth ? ref : null, de, ate)}
+    ${dailyTable(d, y, mo, isDU, du, inMonth ? ref : null, de, ate, pf)}
     <section class="top"><div class="toph"><h2>Meta por atendente</h2>
       <div class="chips" role="group" aria-label="Atendentes exibidos">${atends.map((a, i) => `<label class="chip"><input type="checkbox" data-on="${F.atendentes.indexOf(a)}" ${a.on ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('')}</div></div>
       ${semCart.length ? `<p class="warn">Gerente(s) fora da carteira de qualquer atendente: ${semCart.map(esc).join(', ')}.</p>` : ''}
@@ -324,12 +327,12 @@ function renderV2() {
       ${Object.keys(F.carteira).sort().map(g => `<tr><td>${esc(g)}</td><td><input type="number" id="pg${esc(g).replace(/\W/g, '')}" data-pg="${esc(g)}" step="0.1" min="0" value="${+((F.pct[g] || 0) * 100).toFixed(2)}" aria-label="% de ${esc(g)}"></td><td><select data-cg="${esc(g)}" aria-label="Atendente de ${esc(g)}"><option value="">(nenhum)</option>${atends.map(a => `<option ${F.carteira[g] === a.nome ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></td></tr>`).join('')}
       </tbody></table></div>
       <h3>Dias úteis de ${esc(MESES[mo - 1])}: ${du.tot}</h3>
-      <p class="hint">Feriados nacionais já vêm marcados. Clique num dia para alternar entre útil (verde) e sem expediente (cinza). O ajuste vale só para este mês.</p>
+      <p class="hint">Calculado automaticamente: segunda a sexta, sem os feriados nacionais (1/1, Sexta-feira Santa, 21/4, 1/5, 7/9, 12/10, 2/11, 15/11, 20/11 e 25/12) e sem os dias em que os bancos não abrem (segunda e terça de Carnaval e Corpus Christi).</p>
       ${calendario(y, mo)}
     </details>`;
 }
 
-function dailyTable(d, y, mo, isDU, du, ref, de, ate) {
+function dailyTable(d, y, mo, isDU, du, ref, de, ate, pf) {
   const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate(), rows = [];
   for (let dd = de; dd <= ate; dd++) {
     const dt = new Date(Date.UTC(y, mo - 1, dd));
@@ -349,9 +352,9 @@ function dailyTable(d, y, mo, isDU, du, ref, de, ate) {
     return `<tr class="${past ? '' : 'fut'}"><td>${esc(lbl(r))}</td><td>${past ? int(r.n) : ''}</td><td>${int(an)}</td><td>${past ? brl(r.v) : ''}</td><td>${brl(av)}</td><td>${past && r.n ? brl(r.v / r.n) : ''}</td><td>${brl(pr)}</td></tr>`;
   }).join('');
   const tkm = tk.length ? tk.reduce((a, b) => a + b, 0) / tk.length : 0;
-  return `<section class="top"><div class="toph"><h2>Desenvolvimento dia a dia</h2><span class="hint">Sábados, domingos e feriados entram na linha do último dia útil. Projeção = acumulado ÷ linhas passadas × ${N} dias úteis.</span></div>
+  return `<section class="top"><div class="toph"><h2>Desenvolvimento dia a dia</h2><span class="hint">Sábados, domingos e feriados entram na linha do último dia útil. Projeção da linha = acumulado ÷ linhas até ela × ${N} dias úteis. O total não conta o dia de hoje.</span></div>
     <div class="scroll"><table class="daily"><thead><tr><th>Dia</th><th>Assinaturas</th><th>Ass. acumulado</th><th>Faturado no dia</th><th>Fat. acumulado</th><th>TKM</th><th>Projeção</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><td>Total</td><td>${int(an)}</td><td>-</td><td>-</td><td>${brl(av)}</td><td>${brl(tkm)}</td><td>${brl(el ? av / el * N : 0)}</td></tr></tfoot></table></div></section>`;
+    <tbody>${body}</tbody><tfoot><tr><td>Total</td><td>${int(an)}</td><td>-</td><td>-</td><td>${brl(av)}</td><td>${brl(tkm)}</td><td>${brl(pf)}</td></tr></tfoot></table></div></section>`;
 }
 
 function bindV2() {
@@ -359,7 +362,6 @@ function bindV2() {
   const F = () => fatCfg(lastCfg.month);
   v.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'pdu') { monthCfg(lastCfg.month).duManual = Math.max(0, Math.round(+t.value || 0)); save(); renderV2(); return; }
     if (t.id === 'pde' || t.id === 'pate') {
       const v = +(t.value || '').slice(8, 10); if (!v) return;
       if (t.id === 'pde') per.de = v; else per.ate = v;
@@ -381,7 +383,6 @@ function bindV2() {
   v.addEventListener('click', e => {
     const t = e.target, f = F();
     if (t.id === 'pall') { per = {}; renderV2(); return; }
-    if (t.dataset.du) { const ov = duOverrides(t.dataset.du.slice(0, 7)), dt = new Date(t.dataset.du + 'T00:00:00Z'); ov[t.dataset.du] = !isUtil(dt); F()._open = true; save(); renderV2(); return; }
     if (t.id === 'addA') { f.atendentes.push({ nome: '', meta: 0, on: true }); f._open = true; save(); renderV2(); $('an' + (f.atendentes.length - 1))?.focus(); }
     else if (t.dataset.adel != null) { const a = f.atendentes.splice(+t.dataset.adel, 1)[0]; for (const g in f.carteira) if (f.carteira[g] === a.nome) f.carteira[g] = ''; f._open = true; save(); renderV2(); }
   });
