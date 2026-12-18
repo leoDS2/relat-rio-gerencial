@@ -224,8 +224,10 @@ function feriadosNac(y) {
   for (const off of [-48, -47, -2, 60]) s.add(isoD(new Date(pascoa + off * D)));
   return s;
 }
-const PRESET_DU = { '2026-12': { '2026-12-31': false } }; // 31/12 sem expediente, como na planilha do Heitor
-function duOverrides(m) { const c = monthCfg(m); if (!c.du) { c.du = { ...(PRESET_DU[m] || {}) }; save(); } return c.du; }
+const PRESET_DU = {};
+function duOverrides(m) { const c = monthCfg(m); if (!c.du) { c.du = { ...(PRESET_DU[m] || {}) }; save(); }
+  if (!c.duV2) { if (m === '2026-12' && c.du['2026-12-31'] === false && Object.keys(c.du).length === 1) delete c.du['2026-12-31']; c.duV2 = 1; save(); } // dezembro/26 tem 22 dias úteis
+  return c.du; }
 function isUtil(dt) {
   const iso = isoD(dt), ov = duOverrides(iso.slice(0, 7));
   if (iso in ov) return ov[iso];
@@ -260,7 +262,8 @@ function renderV2() {
   const d = { ...D0, assinados: D0.assinados.filter(p => inP(p.ass)), pagamentos: D0.pagamentos.filter(p => inP(p.pag)) };
   const refDay = inMonth ? ref.getUTCDate() : (ref && ref > new Date(Date.UTC(y, mo - 1, 1)) ? dim : 0);
   const duR = (a, b) => { let n = 0; for (let dd = a; dd <= b; dd++) if (isUtil(new Date(Date.UTC(y, mo - 1, dd)))) n++; return n; };
-  const duMes = duR(1, dim), du = { tot: duR(de, ate), pas: duR(de, Math.min(ate, refDay)) }, frac = duMes ? du.tot / duMes : 1;
+  const duCal = duR(1, dim), man = +monthCfg(cfg.month).duManual || 0, duMes = man || duCal;
+  const du = { tot: custom ? duR(de, ate) : duMes, pas: duR(de, Math.min(ate, refDay)) }; du.pas = Math.min(du.pas, du.tot); const frac = duMes ? du.tot / duMes : 1;
   const f2 = n => String(n).padStart(2, '0'), perTxt = `${f2(de)}/${f2(mo)} a ${f2(ate)}/${f2(mo)}`;
   const rit = du.tot && du.pas < du.tot ? du.pas / du.tot : null, proj = v => du.pas ? v / du.pas * du.tot : v;
   const isDU = dt => !!dt && isUtil(dt);
@@ -291,7 +294,8 @@ function renderV2() {
       <label>De<input type="date" id="pde" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(de)}"></label>
       <label>Até<input type="date" id="pate" min="${cfg.month}-01" max="${cfg.month}-${f2(dim)}" value="${cfg.month}-${f2(ate)}"></label>
       <button id="pall" ${custom ? '' : 'disabled'}>Mês inteiro</button>
-      <span class="hint">${custom ? `Mostrando ${perTxt}: ${du.tot} dias úteis. As metas ficam proporcionais a esses dias (${Math.round(frac * 100)}% da meta do mês). Pendências mostram a situação atual.` : `Mês inteiro: ${duMes} dias úteis.`}</span></div>
+      <label>Dias úteis do mês<input type="number" id="pdu" min="1" max="31" step="1" value="${man || ''}" placeholder="${duCal}" style="width:120px"></label>
+      <span class="hint">${custom ? `Mostrando ${perTxt}: ${du.tot} dias úteis. As metas ficam proporcionais a esses dias (${Math.round(frac * 100)}% da meta do mês). Pendências mostram a situação atual.` : `Mês inteiro: ${duMes} dias úteis${man ? ` (definido por você; pelo calendário seriam ${duCal})` : ' pelo calendário. Para usar outro número, preencha o campo ao lado'}.`}</span></div>
     <div class="hero">${gauge(at, rit, 'da meta')}
       <div><h2>${custom ? `${perTxt} · ` : ''}${meta ? `Faturamento: ${brl(fat)} de ${brl(meta)} (${Math.round(at * 100)}%)` : `Faturamento: ${brl(fat)}`}</h2>
       <p class="hint">${meta ? '' : '<b class="down">Defina a meta de faturamento na configuração abaixo.</b> '}Faturado = valor ${baseTxt} ${custom ? 'do período' : 'do mês'}. ${rit != null && meta ? `Ritmo esperado até ${esc(refTxt)}, pelos dias úteis: ${Math.round(rit * 100)}% (${brl(meta * rit)}). ${at >= rit ? `<b class="up">Acima do ritmo em ${brl(fat - meta * rit)}.</b>` : `<b class="down">Faltam ${brl(meta * rit - fat)} para o ritmo.</b>`} ` : ''}Projeção ${custom ? 'para o período' : 'do mês'} (média por dia útil × ${du.tot} dias úteis): <b>${brl(pf)}</b>${meta ? ` (${Math.round(pf / meta * 100)}% da meta)` : ''}.</p></div></div>
@@ -355,6 +359,7 @@ function bindV2() {
   const F = () => fatCfg(lastCfg.month);
   v.addEventListener('change', e => {
     const t = e.target;
+    if (t.id === 'pdu') { monthCfg(lastCfg.month).duManual = Math.max(0, Math.round(+t.value || 0)); save(); renderV2(); return; }
     if (t.id === 'pde' || t.id === 'pate') {
       const v = +(t.value || '').slice(8, 10); if (!v) return;
       if (t.id === 'pde') per.de = v; else per.ate = v;
