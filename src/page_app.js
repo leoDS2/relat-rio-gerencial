@@ -774,7 +774,7 @@ async function gerarPdf() {
     const page = (sec, blocks) => {
       blocks = blocks.filter(Boolean); if (!blocks.length) return;
       const p = document.createElement('section'); p.className = 'pg';
-      p.innerHTML = `<header><img src="${LOGO}" alt="ConectePag"><div><b>Relatório gerencial</b><span>${esc(sec)}</span></div><em>${esc(mes)}</em></header><main><div class="in"></div></main><footer><span>ConectePag · Diretoria · uso interno</span><span class="pn"></span></footer>`;
+      p.innerHTML = `<header><img src="${LOGO}" alt="ConectePag"><div><b>Relatório Gerencial</b><span>${esc(sec)}</span></div><em>${esc(mes)}</em></header><main><div class="in"></div></main><footer><span>ConectePag · Diretoria · uso interno</span><span class="pn"></span></footer>`;
       root.appendChild(p); const main = p.querySelector('main'), inn = main.firstElementChild;
       for (const el of blocks) inn.appendChild(el);
       const h = inn.scrollHeight, H = main.clientHeight;
@@ -802,7 +802,7 @@ async function gerarPdf() {
       if (i) doc.addPage();
       doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, 210);
     }
-    doc.setProperties({ title: `Relatório gerencial ConectePag · ${mes}` });
+    doc.setProperties({ title: `Relatório Gerencial ConectePag · ${mes}` });
     const blob = doc.output('blob'), name = `Relatorio_Diretoria_ConectePag_${lastCfg.month}.pdf`;
     let dl = null; try { dl = await window.claude?.use?.('downloads'); } catch (e) {}
     if (dl) { try { await dl.save({ filename: name, data: blob }); m.textContent = 'PDF salvo.'; } catch (e) { m.textContent = e?.code === 'declined' ? 'Download do PDF cancelado.' : 'Não foi possível baixar o PDF aqui.'; } }
@@ -871,7 +871,7 @@ function dashHtml() {
     <div class="dg r2">${card(`Entrega diária · ${f2(dia)}/${f2(mo)}`, `<p class="sub">${totD} assinaturas · ${bateu} de ${gers.length} bateram a meta de ${meta} <span class="lg"><i style="background:${Y}"></i>Meta <i style="background:${G}"></i>Assinaturas</span></p>${svg3}`)}
       ${card('Top 10 vendedores · pagamentos', `<div class="tops">${topH}</div>`)}
       ${card('Pendências por gerente', `<div class="leg">${leg}</div><div class="pend">${pend}</div>`)}</div>
-    <div class="df"><span>Relatório gerencial · uso interno</span><span>By <b class="c1">CONECTE</b><b class="c2">PAG</b></span></div>`;
+    <div class="df"><span>Relatório Gerencial · uso interno</span><span>By <b class="c1">CONECTE</b><b class="c2">PAG</b></span></div>`;
 }
 async function gerarDash() {
   const btn = $('dashBtn'), m = $('dashMsg'); if (!lastD) return;

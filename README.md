@@ -1,4 +1,4 @@
-# Relatório gerencial Belcred
+# Relatório Gerencial Belcred
 
 Página web que gera a planilha `META_GERENTES_X_BELCRED` a partir das duas bases brutas do dia:
 
