@@ -127,6 +127,8 @@ function showResult(d, cfg) {
   const st = i => T(g => g.st[i].n) + d.pendSV[i].n;
   const bar = v => `<span class="meter"><i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i>${Math.round(v * 100)}%</span>`;
   lastD = d; lastCfg = cfg; lastRef = ref;
+  { let u = ref; for (const x of d.assinados) if (!u || x.ass > u) u = x.ass; const f2 = n => String(n).padStart(2, '0'), now = new Date();
+    $('upd').textContent = `Última atualização da base: ${u ? `${f2(u.getUTCDate())}/${f2(u.getUTCMonth() + 1)} às ${f2(u.getUTCHours())}:${f2(u.getUTCMinutes())}` : '-'} · relatório gerado às ${f2(now.getHours())}:${f2(now.getMinutes())}`; $('upd').hidden = false; }
   lastV1 = { pag, meta, ating, ritmo, refTxt, pendN, pendV, L };
   $('res').innerHTML = `
     <div class="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true">Pagamentos</button><button role="tab" id="tb2" aria-selected="false">Faturamento e atendentes</button><button role="tab" id="tb3" aria-selected="false">Desenvolvimento diário</button><button role="tab" id="tb4" aria-selected="false">Contratos de parceria</button></div>

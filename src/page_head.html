@@ -226,11 +226,13 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 #dashr .pr>b{text-align:right;font-weight:800;color:#fff;font-size:16px;grid-column:3}#dashr .pr small{text-align:right;color:#c9c9cf;font-size:12.5px}
 #dashr .pr .ps{grid-column:2;justify-self:start;width:100%}
 #dashr .df{display:flex;justify-content:space-between;color:#9a9aa2;font-size:13px}#dashr .df .c1{color:#1aa3e8}#dashr .df .c2{color:#7ac143}
+.upd{margin:0 0 6px;text-align:right;font-size:12px;color:#8a8f9c;letter-spacing:.01em}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <main>
+<p class="upd" id="upd" hidden></p>
 <header>
   <h1>Relatório gerencial Belcred</h1>
   <p>Arraste as duas bases do dia, confira o resumo e baixe a planilha formatada. Tudo é processado no seu navegador.</p>
