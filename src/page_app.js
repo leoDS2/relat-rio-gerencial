@@ -157,7 +157,9 @@ function showResult(d, cfg) {
     <section class="top ed" id="ed"></section>
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
-      <ol id="topl"></ol></section>
+      <ol id="topl"></ol>
+      <div class="vbusca"><label>Buscar vendedor<input type="search" id="vbq" list="vbl" placeholder="Digite o nome do vendedor" autocomplete="off"></label><datalist id="vbl"></datalist></div>
+      <div id="vbr"></div></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
   const tab = n => { for (const i of [1, 2, 3, 4]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
   for (const i of [1, 2, 3, 4]) $('tb' + i).addEventListener('click', () => tab(i));
@@ -178,7 +180,7 @@ function showResult(d, cfg) {
   };
   $('tq').addEventListener('click', () => drawTop('n')); $('tf').addEventListener('click', () => drawTop('s')); $('ta').addEventListener('click', () => drawTop('a'));
   drawTop('n');
-  $('baixar').addEventListener('click', download); $('dashBtn').addEventListener('click', gerarDash);
+  $('baixar').addEventListener('click', download); bindVB(); $('dashBtn').addEventListener('click', gerarDash);
   $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -205,6 +207,25 @@ async function download() {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
   m.textContent = window.claude ? 'Se o download não começou, abra esta página no claude.ai, em um computador.' : 'Download iniciado. Confira a pasta de downloads do navegador.';
+}
+
+// ===== Busca de vendedor: contratos assinados no mês =====
+function bindVB() {
+  const D = lastD, nomes = [...new Set([...D.assinados, ...D.pagamentos].map(x => x.vend).filter(v => v && v !== D.SV))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  $('vbl').innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join('');
+  const show = () => {
+    const q = $('vbq').value.trim().toUpperCase(), box = $('vbr'); if (!q) { box.innerHTML = ''; return; }
+    const v = nomes.find(n => n === q) || (nomes.filter(n => n.includes(q)).length === 1 ? nomes.find(n => n.includes(q)) : null);
+    if (!v) { const c = nomes.filter(n => n.includes(q)).length; box.innerHTML = `<p class="hint">${c ? `${c} vendedores com "${esc(q)}". Continue digitando ou escolha na lista.` : 'Nenhum vendedor encontrado com esse nome.'}</p>`; return; }
+    const pagos = new Set(D.pagamentos.map(p => String(p.cod))), f2 = n => String(n).padStart(2, '0');
+    const rows = D.assinados.filter(a => a.vend === v).sort((a, b) => b.ass - a.ass);
+    const tot = rows.reduce((t, a) => t + a.total, 0), np = rows.filter(a => pagos.has(String(a.cod))).length, ger = rows[0]?.ger || D.pagamentos.find(p => p.vend === v)?.ger || '';
+    const dt = d => `${f2(d.getUTCDate())}/${f2(d.getUTCMonth() + 1)} ${f2(d.getUTCHours())}:${f2(d.getUTCMinutes())}`;
+    box.innerHTML = `<div class="vbh"><b>${esc(v)}</b><span>${esc(ger)}</span><span>${int(rows.length)} contrato(s) assinado(s) no mês · ${brl(tot)} · ${int(np)} pago(s)</span></div>
+      ${rows.length ? `<div class="scroll"><table class="vbt"><thead><tr><th>Assinatura</th><th>Código</th><th>Cliente</th><th>Valor total</th><th>Status</th><th>Pagamento</th></tr></thead>
+      <tbody>${rows.map(a => { const pg = pagos.has(String(a.cod)); return `<tr><td>${dt(a.ass)}</td><td>${esc(a.cod)}</td><td>${esc(a.cli)}</td><td>${brl(a.total)}</td><td>${esc(String(a.st).replace(/^[^|]*\|\s*/, ''))}</td><td class="${pg ? 'ok' : 'lo'}">${pg ? 'Pago' : 'Não pago'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="hint">Esse vendedor não tem contratos assinados neste mês (só pagamentos).</p>'}`;
+  };
+  $('vbq').addEventListener('input', show); $('vbq').addEventListener('change', show);
 }
 
 // ===== Janela 2: faturamento, assinaturas e atendentes =====
@@ -748,7 +769,7 @@ function pdfResumo() {
 }
 function pdfClean(el) {
   const c = el.cloneNode(true); c.hidden = false;
-  c.querySelectorAll('.dl, .seg, details.cfg, .chips, button, .per, .ac .ger').forEach(x => x.remove());
+  c.querySelectorAll('.dl, .seg, details.cfg, .chips, button, .per, .ac .ger, .vbusca, #vbr').forEach(x => x.remove());
   c.querySelectorAll('input').forEach(i => { const b = document.createElement('b'); b.className = 'inv'; b.textContent = i.type === 'date' ? i.value.split('-').reverse().join('/') : i.value; i.replaceWith(b); });
   return c;
 }

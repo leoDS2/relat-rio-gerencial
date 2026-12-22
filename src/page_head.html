@@ -27,7 +27,7 @@ header p{margin:0;color:var(--mut);max-width:52ch}
 .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--blu);color:var(--bg);font-weight:700;font-size:14px;margin-bottom:4px}
 .bar{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
-input[type=month],input[type=date],input[type=number],input[type=text]{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=month],input[type=date],input[type=number],input[type=text],input[type=search]{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button.pri{background:var(--accbg);border-color:var(--accbg);color:#fff}
@@ -227,6 +227,10 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 #dashr .pr .ps{grid-column:2;justify-self:start;width:100%}
 #dashr .df{display:flex;justify-content:space-between;color:#9a9aa2;font-size:13px}#dashr .df .c1{color:#1aa3e8}#dashr .df .c2{color:#7ac143}
 .upd{margin:0 0 6px;text-align:right;font-size:12px;color:#8a8f9c;letter-spacing:.01em}
+
+.vbusca{margin-top:18px}.vbusca label{max-width:520px}.vbusca input{width:100%;box-sizing:border-box}
+.vbh{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:14px 0 8px}.vbh b{font-size:18px;color:var(--navy)}.vbh span{color:var(--mut);font-size:14px}
+.vbt td,.vbt th{text-align:left;font-size:14px}.vbt td:nth-child(4),.vbt th:nth-child(4){text-align:right}.vbt td.ok{color:var(--grn);font-weight:700}.vbt td.lo{color:#d97706;font-weight:700}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
