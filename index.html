@@ -228,12 +228,12 @@ b.up{color:var(--ok)}b.down{color:var(--blu)}
 #dashr .df{display:flex;justify-content:space-between;color:#9a9aa2;font-size:13px}#dashr .df .c1{color:#1aa3e8}#dashr .df .c2{color:#7ac143}
 .upd{margin:0 0 6px;text-align:right;font-size:12px;color:#8a8f9c;letter-spacing:.01em}
 
-.vbusca{margin-top:18px;display:flex;flex-wrap:wrap;gap:14px}.vbusca label{flex:1 1 300px;max-width:460px}.vin{position:relative;display:block}.vbusca input{width:100%;box-sizing:border-box;padding-right:40px}.vx{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px;width:32px;padding:0;border:0;background:transparent;font-size:20px;color:var(--mut)}
+.vbusca{display:flex;flex-wrap:wrap;gap:10px 14px;flex:1 1 420px;justify-content:flex-end}.vbusca label{flex:1 1 200px;max-width:280px;font-size:14px}.vin{position:relative;display:block}.vbusca input{width:100%;box-sizing:border-box;padding-right:40px}.vx{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px;width:32px;padding:0;border:0;background:transparent;font-size:20px;color:var(--mut)}
 .cbd{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 22px;margin:8px 0 0}.cbd div{border-bottom:1px solid var(--line);padding:6px 0}.cbd dt{font-size:13px;color:var(--mut)}.cbd dd{margin:2px 0 0;font-weight:600}
 .vbh{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:14px 0 8px}.vbh b{font-size:18px;color:var(--navy)}.vbh span{color:var(--mut);font-size:14px}
 .vbt td,.vbt th{text-align:left;font-size:14px}.vbt td:nth-child(4),.vbt th:nth-child(4){text-align:right}.vbt td.ok{color:var(--grn);font-weight:700}.vbt td.lo{color:#d97706;font-weight:700}
 .vov{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vov input{flex:1 1 220px;min-height:38px;padding:6px 8px;font-size:14px}.vov button{min-height:38px;padding:0 12px;font-size:14px}
-#vovInfo{align-self:end;flex:0 0 100%;order:3}
+#vovInfo{display:block;text-align:right}#vovInfo:empty{display:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -789,12 +789,12 @@ function showResult(d, cfg) {
     ${engaj(L, T(g => g.vendReal), T(g => g.metaVend))}
     <section class="top ed" id="ed"></section>
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
-      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
-      <ol id="topl"></ol>
       <div class="vbusca"><label>Buscar vendedor<span class="vin"><input type="text" id="vbq" list="vbl" placeholder="Digite o nome do vendedor" autocomplete="off"><button type="button" class="vx" data-clear="vbq" aria-label="Limpar">×</button></span></label><datalist id="vbl"></datalist>
-        <span class="hint" id="vovInfo"></span>
         <label>Buscar por código<span class="vin"><input type="text" id="cbq" placeholder="Ex.: 5ML465DQIY9T" autocomplete="off"><button type="button" class="vx" data-clear="cbq" aria-label="Limpar">×</button></span></label></div>
-      <div id="vbr"></div></section>
+      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
+      <span class="hint" id="vovInfo"></span>
+      <div id="vbr"></div>
+      <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
   const tab = n => { for (const i of [1, 2, 3, 4]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
   for (const i of [1, 2, 3, 4]) $('tb' + i).addEventListener('click', () => tab(i));

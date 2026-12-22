@@ -156,12 +156,12 @@ function showResult(d, cfg) {
     ${engaj(L, T(g => g.vendReal), T(g => g.metaVend))}
     <section class="top ed" id="ed"></section>
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
-      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
-      <ol id="topl"></ol>
       <div class="vbusca"><label>Buscar vendedor<span class="vin"><input type="text" id="vbq" list="vbl" placeholder="Digite o nome do vendedor" autocomplete="off"><button type="button" class="vx" data-clear="vbq" aria-label="Limpar">×</button></span></label><datalist id="vbl"></datalist>
-        <span class="hint" id="vovInfo"></span>
         <label>Buscar por código<span class="vin"><input type="text" id="cbq" placeholder="Ex.: 5ML465DQIY9T" autocomplete="off"><button type="button" class="vx" data-clear="cbq" aria-label="Limpar">×</button></span></label></div>
-      <div id="vbr"></div></section>
+      <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
+      <span class="hint" id="vovInfo"></span>
+      <div id="vbr"></div>
+      <ol id="topl"></ol></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
   const tab = n => { for (const i of [1, 2, 3, 4]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
   for (const i of [1, 2, 3, 4]) $('tb' + i).addEventListener('click', () => tab(i));
