@@ -58,7 +58,12 @@ const RG = (() => {
     const payIni = cfg.payFrom ? Math.max(ini, +RG_toDate(cfg.payFrom)) : ini;
     const map = mappingFrom(vendRows);
     const semVinc = new Map();
+    // trocas manuais de vendedor por código de contrato (o gerente/atendente passam a ser os do novo vendedor)
+    const ov = cfg.vendOv || {}, byName = new Map();
+    if (Object.keys(ov).length) for (const m of map.values()) if (m.vend && m.ger && !byName.has(m.vend.toUpperCase())) byName.set(m.vend.toUpperCase(), m);
     const who = r => {
+      const o = ov[String(r[COLS.cod] ?? '').trim()];
+      if (o) { const m = byName.get(o.toUpperCase()); if (m) return { vend: m.vend, ger: m.ger, atd: m.atd || '' }; }
       const k = cnpjKey(r[COLS.cnpj]); const m = map.get(k);
       if (!m || !m.ger) { semVinc.set(k, r[COLS.cnpj]); return { vend: m?.vend || SV, ger: SV, atd: m?.atd || SV }; }
       return { vend: m.vend || SV, ger: m.ger, atd: m.atd || '' };

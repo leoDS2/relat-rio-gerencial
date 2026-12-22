@@ -100,7 +100,7 @@ async function generate() {
   await new Promise(r => setTimeout(r, 30));
   try {
     const m = curMonth(), c = monthCfg(m);
-    const cfg = { month: m, payFrom: c.payFrom, metaGeral: +c.metaGeral || 0, gerentes: c.gerentes.filter(g => g.nome.trim()).map(g => ({ nome: g.nome.trim().toUpperCase(), pct: +g.pct || 0, vend: +g.vend || 0 })) };
+    const cfg = { month: m, payFrom: c.payFrom, metaGeral: +c.metaGeral || 0, gerentes: c.gerentes.filter(g => g.nome.trim()).map(g => ({ nome: g.nome.trim().toUpperCase(), pct: +g.pct || 0, vend: +g.vend || 0 })), vendOv: store.vendOv || {} };
     const d = RG.build(props, vends, cfg);
     const wb = RG.write(ExcelJS, d, cfg);
     const buf = await wb.xlsx.writeBuffer();
@@ -158,7 +158,9 @@ function showResult(d, cfg) {
     <section class="top"><div class="toph"><h2>Top 10 vendedores</h2>
       <div class="seg" role="group" aria-label="Ordenar ranking"><button id="tq" aria-pressed="true">Por pagamentos</button><button id="tf" aria-pressed="false">Por faturado</button><button id="ta" aria-pressed="false">Por assinaturas</button></div></div>
       <ol id="topl"></ol>
-      <div class="vbusca"><label>Buscar vendedor<input type="search" id="vbq" list="vbl" placeholder="Digite o nome do vendedor" autocomplete="off"></label><datalist id="vbl"></datalist></div>
+      <div class="vbusca"><label>Buscar vendedor<span class="vin"><input type="text" id="vbq" list="vbl" placeholder="Digite o nome do vendedor" autocomplete="off"><button type="button" class="vx" data-clear="vbq" aria-label="Limpar">×</button></span></label><datalist id="vbl"></datalist>
+        <span class="hint" id="vovInfo"></span>
+        <label>Buscar por código<span class="vin"><input type="text" id="cbq" placeholder="Ex.: 5ML465DQIY9T" autocomplete="off"><button type="button" class="vx" data-clear="cbq" aria-label="Limpar">×</button></span></label></div>
       <div id="vbr"></div></section>
     <p class="hint">Pendências por status: ${d.PEND.map((s, i) => `${esc(s.replace('Proposta | ', ''))} ${st(i)}`).join(' · ')}.</p></div>`;
   const tab = n => { for (const i of [1, 2, 3, 4]) { $('v' + i).hidden = n !== i; $('tb' + i).setAttribute('aria-selected', n === i); } store.tab = n; save(); };
@@ -213,8 +215,10 @@ async function download() {
 function bindVB() {
   const D = lastD, nomes = [...new Set([...D.assinados, ...D.pagamentos].map(x => x.vend).filter(v => v && v !== D.SV))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   $('vbl').innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join('');
-  const show = () => {
-    const q = $('vbq').value.trim().toUpperCase(), box = $('vbr'); if (!q) { box.innerHTML = ''; return; }
+  let shown = '';
+  const show = e => {
+    const q = $('vbq').value.trim().toUpperCase(), box = $('vbr'); if (!q) { box.innerHTML = ''; shown = ''; return; }
+    if (e?.type === 'change' && q === shown) return; shown = q; // evita redesenhar ao sair do campo (perderia o clique)
     const v = nomes.find(n => n === q) || (nomes.filter(n => n.includes(q)).length === 1 ? nomes.find(n => n.includes(q)) : null);
     if (!v) { const c = nomes.filter(n => n.includes(q)).length; box.innerHTML = `<p class="hint">${c ? `${c} vendedores com "${esc(q)}". Continue digitando ou escolha na lista.` : 'Nenhum vendedor encontrado com esse nome.'}</p>`; return; }
     const pagos = new Set(D.pagamentos.map(p => String(p.cod))), f2 = n => String(n).padStart(2, '0');
@@ -223,9 +227,48 @@ function bindVB() {
     const dt = d => `${f2(d.getUTCDate())}/${f2(d.getUTCMonth() + 1)} ${f2(d.getUTCHours())}:${f2(d.getUTCMinutes())}`;
     box.innerHTML = `<div class="vbh"><b>${esc(v)}</b><span>${esc(ger)}</span><span>${int(rows.length)} contrato(s) assinado(s) no mês · ${brl(tot)} · ${int(np)} pago(s)</span></div>
       ${rows.length ? `<div class="scroll"><table class="vbt"><thead><tr><th>Assinatura</th><th>Código</th><th>Cliente</th><th>Valor total</th><th>Status</th><th>Pagamento</th></tr></thead>
-      <tbody>${rows.map(a => { const pg = pagos.has(String(a.cod)); return `<tr><td>${dt(a.ass)}</td><td>${esc(a.cod)}</td><td>${esc(a.cli)}</td><td>${brl(a.total)}</td><td>${esc(String(a.st).replace(/^[^|]*\|\s*/, ''))}</td><td class="${pg ? 'ok' : 'lo'}">${pg ? 'Pago' : 'Não pago'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="hint">Esse vendedor não tem contratos assinados neste mês (só pagamentos).</p>'}`;
+      <tbody>${rows.map(a => { const pg = pagos.has(String(a.cod)); return `<tr><td>${dt(a.ass)}</td><td><a href="#" data-cod="${esc(a.cod)}" title="Abrir contrato / trocar vendedor">${esc(a.cod)}</a></td><td>${esc(a.cli)}</td><td>${brl(a.total)}</td><td>${esc(String(a.st).replace(/^[^|]*\|\s*/, ''))}</td><td class="${pg ? 'ok' : 'lo'}">${pg ? 'Pago' : 'Não pago'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="hint">Esse vendedor não tem contratos assinados neste mês (só pagamentos).</p>'}`;
   };
-  $('vbq').addEventListener('input', show); $('vbq').addEventListener('change', show);
+  $('vbq').addEventListener('input', () => { $('cbq').value = ''; show(); }); $('vbq').addEventListener('change', show);
+  // busca por código: procura na base de propostas inteira
+  const vmap = new Map(); for (const r of vends) { const k = ck(r.CNPJ); if (k && !vmap.has(k)) vmap.set(k, r); }
+  const pagos = new Set(D.pagamentos.map(p => String(p.cod)));
+  const f2 = n => String(n).padStart(2, '0'), dt = d => d ? `${f2(d.getUTCDate())}/${f2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${f2(d.getUTCHours())}:${f2(d.getUTCMinutes())}` : '-';
+  const cshow = () => {
+    const q = $('cbq').value.trim().toUpperCase(), box = $('vbr'); if (!q) { box.innerHTML = ''; return; }
+    const hits = props.filter(r => String(r['Código'] ?? '').toUpperCase().includes(q));
+    if (!hits.length) { box.innerHTML = '<p class="hint">Nenhum contrato encontrado com esse código.</p>'; return; }
+    if (hits.length > 1 && !hits.some(r => String(r['Código']).toUpperCase() === q)) { box.innerHTML = `<p class="hint">${hits.length} códigos começam assim: ${hits.slice(0, 8).map(r => `<a href="#" data-cod="${esc(r['Código'])}">${esc(r['Código'])}</a>`).join(', ')}${hits.length > 8 ? '…' : ''}</p>`; return; }
+    const r = hits.find(x => String(x['Código']).toUpperCase() === q) || hits[0], v = vmap.get(ck(r['CNPJ Integrador'])) || {}, cod = String(r['Código']).trim();
+    const ovN = (store.vendOv || {})[cod], orig = cln(v.Vendedor) || '-';
+    const novoG = ovN ? (vends.find(x => cln(x.Vendedor).toUpperCase() === ovN.toUpperCase() && cln(x.Gerente)) || {}) : null;
+    const st = String(r['Stage | Status'] ?? ''), pg = pagos.has(String(r['Código']));
+    const f = (l, x) => `<div><dt>${l}</dt><dd>${x}</dd></div>`;
+    box.innerHTML = `<div class="vbh"><b>Contrato ${esc(r['Código'])}</b><span>${esc(st.replace(/^[^|]*\|\s*/, ''))}</span></div>
+      <dl class="cbd">${f('Cliente', esc(r['Nome do cliente'] ?? '-'))}${f('Valor total', brl(+r['Valor total'] || 0))}${f('Vendedor', `<span class="vov"><input type="text" id="vovIn" list="vovL" value="${esc(ovN || orig)}" autocomplete="off" aria-label="Vendedor do contrato"><button type="button" class="pri" id="vovSave" data-cod="${esc(cod)}">Salvar</button>${ovN ? `<button type="button" id="vovUndo" data-cod="${esc(cod)}">Desfazer</button>` : ''}</span>${ovN ? `<small class="hint">Trocado manualmente. Original: ${esc(orig)}</small>` : ''}`)}${f('Gerente', esc((ovN ? cln(novoG.Gerente) : cln(v.Gerente)) || '-'))}
+      ${f('Integrador', esc(r['Integrador'] ?? '-'))}${f('Parceiro', esc(r['Parceiro'] ?? '-'))}${f('Criação', dt(RG.toDate(r['Data de criação'])))}${f('Assinatura', dt(RG.toDate(r['Data de assinatura do contrato'])))}
+      ${f('Pagamento F1', dt(RG.toDate(r['Data de Pagamento F1'])))}${f('No relatório do mês', pg ? '<b class="up">Pago</b>' : (/rescindido/i.test(st) ? 'Rescindido (fora do relatório)' : 'Não pago'))}</dl>`;
+  };
+  $('cbq').addEventListener('input', () => { $('vbq').value = ''; cshow(); });
+  // troca manual de vendedor: vale para todo o relatório e fica salva no navegador
+  const todos = [...new Set(vends.map(x => cln(x.Vendedor).toUpperCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (!$('vovL')) { const dl = document.createElement('datalist'); dl.id = 'vovL'; document.body.appendChild(dl); }
+  $('vovL').innerHTML = todos.map(n => `<option value="${esc(n)}">`).join('');
+  const nOv = () => { const n = Object.keys(store.vendOv || {}).length; $('vovInfo').innerHTML = n ? `${n} troca(s) de vendedor ativa(s) · <a href="#" id="vovAll">ver</a>` : ''; };
+  nOv();
+  const regen = async cod => { await generate(); if (cod) { $('cbq').value = cod; $('cbq').dispatchEvent(new Event('input')); $('cbq').scrollIntoView({ block: 'center' }); } };
+  $('vbr').addEventListener('click', async e => {
+    const t = e.target;
+    if (t.id === 'vovSave') { const nv = $('vovIn').value.trim().toUpperCase(), cod = t.dataset.cod;
+      if (!todos.includes(nv)) { $('vovIn').setCustomValidity('Escolha um vendedor da lista'); $('vovIn').reportValidity(); return; }
+      store.vendOv = store.vendOv || {}; const v0 = cln((vmap.get(ck((props.find(x => String(x['Código']).trim() === cod) || {})['CNPJ Integrador'])) || {}).Vendedor).toUpperCase();
+      if (nv === v0) delete store.vendOv[cod]; else store.vendOv[cod] = nv; save(); await regen(cod); }
+    else if (t.id === 'vovUndo') { delete store.vendOv[t.dataset.cod]; save(); await regen(t.dataset.cod); }
+  });
+  $('vovInfo').addEventListener('click', e => { if (e.target.id !== 'vovAll') return; e.preventDefault(); const o = store.vendOv || {};
+    $('vbr').innerHTML = `<div class="vbh"><b>Trocas de vendedor</b></div><div class="scroll"><table class="vbt"><thead><tr><th>Código</th><th>Novo vendedor</th><th></th></tr></thead><tbody>${Object.entries(o).map(([c, n]) => `<tr><td><a href="#" data-cod="${esc(c)}">${esc(c)}</a></td><td>${esc(n)}</td><td><button type="button" id="vovUndo" data-cod="${esc(c)}">Desfazer</button></td></tr>`).join('')}</tbody></table></div>`; });
+  $('vbr').addEventListener('click', e => { const c = e.target.dataset?.cod; if (c) { e.preventDefault(); $('cbq').value = c; cshow(); } });
+  document.querySelectorAll('.vx').forEach(b => b.addEventListener('click', () => { const i = $(b.dataset.clear); i.value = ''; $('vbr').innerHTML = ''; i.focus(); }));
 }
 
 // ===== Janela 2: faturamento, assinaturas e atendentes =====
